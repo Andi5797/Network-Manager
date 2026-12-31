@@ -1,0 +1,20 @@
+# SQLite databases & WAL files
+*.db
+*.db-wal
+*.db-shm
+
+# Backups & logs
+backups/
+*.bak
+*.log
+
+# Python cache & virtualenvs
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
