@@ -1,0 +1,18 @@
+[Unit]
+Description=Network Manager v3.1 - Enterprise Network Infrastructure Monitor (SNMP)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/switch_manager
+Environment=SWM_HOST=0.0.0.0
+Environment=SWM_PORT=8091
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /opt/switch_manager/app.py
+Restart=always
+RestartSec=3
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
