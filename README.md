@@ -1,41 +1,45 @@
-# Network Manager v3.1 — Enterprise Network Infrastructure Monitor
+# Network Manager v3.2 — Enterprise Network Infrastructure Monitor
 
 > Hệ thống giám sát hạ tầng mạng nội bộ **tự lưu trữ (self-hosted), 100% offline, không cần thư viện Python bên thứ ba hay Node.js/npm build** dành cho Ubuntu Server — xây dựng trên **Python 3 Standard Library + SQLite (WAL) + Net-SNMP**.
 
-![Version](https://img.shields.io/badge/version-3.1-3b82f6?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.2-3b82f6?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B%20(Stdlib%20Only)-3776ab?style=flat-square&logo=python&logoColor=white)
-![Database](https://img.shields.io/badge/SQLite-WAL%20%2B%2011%20Indexes-0f766e?style=flat-square&logo=sqlite&logoColor=white)
-![Protocol](https://img.shields.io/badge/Protocol-SNMPv2c%20%2F%20SNMPv3-16a34a?style=flat-square)
+![Database](https://img.shields.io/badge/SQLite-WAL%20%2B%2014%20Indexes-0f766e?style=flat-square&logo=sqlite&logoColor=white)
+![Protocol](https://img.shields.io/badge/Protocol-SNMPv2c%2Fv3%20%2B%20ICMP%2FTCP%2FHTTP-16a34a?style=flat-square)
+![Telegram](https://img.shields.io/badge/Alerts-Telegram%20Bot%20API-26A5E4?style=flat-square&logo=telegram&logoColor=white)
 ![Platform](https://img.shields.io/badge/Ubuntu-22.04%20%2F%2024.04%20LTS-e95420?style=flat-square&logo=ubuntu&logoColor=white)
-![Offline](https://img.shields.io/badge/Deploy-100%25%20Offline-475569?style=flat-square)
+
+<p align="center">
+  <img src="docs/screenshots/preview_dashboard.png" alt="Network Manager v3.2 — NOC Dashboard & Grafana WAN Chart" width="100%">
+</p>
 
 ---
 
 ## Mục lục
 
-- [Điểm nổi bật](#điểm-nổi-bật)
+- [Điểm nổi bật ở phiên bản v3.2](#điểm-nổi-bật-ở-phiên-bản-v32)
 - [Toàn bộ tính năng chính](#toàn-bộ-tính-năng-chính)
   - [1. NOC Dashboard tùy biến (13 Widget)](#1-noc-dashboard-tùy-biến-13-widget)
-  - [2. Sơ đồ mạng tự động (Network Topology)](#2-sơ-đồ-mạng-tự-động-network-topology)
-  - [3. Giám sát đa thiết bị chuyên sâu](#3-giám-sát-đa-thiết-bị-chuyên-sâu)
-  - [4. Thống kê lưu lượng & Lịch sử 1 năm (Grafana Style)](#4-thống-kê-lưu-lượng--lịch-sử-1-năm-grafana-style)
-  - [5. Chẩn đoán tầng vật lý L1/L2 & Công suất quang (Optical DOM)](#5-chẩn-đoán-tầng-vật-lý-l1l2--công-suất-quang-optical-dom)
-  - [6. Trình tạo Báo cáo Quản trị & Kỹ thuật](#6-trình-tạo-báo-cáo-quản-trị--kỹ-thuật)
-  - [7. Tìm kiếm toàn mạng & Giao diện v3.1](#7-tìm-kiếm-toàn-mạng--giao-diện-v31)
-- [Kiến trúc hệ thống & Luồng dữ liệu](#kiến-trúc-hệ-thống--luồng-dữ-liệu)
-- [Tối ưu hiệu năng](#tối-ưu-hiệu-năng)
+  - [2. Cảnh báo chủ động qua Telegram (7 Nhóm · 21 Luật con · Live Preview)](#2-cảnh-báo-chủ-động-qua-telegram-7-nhóm--21-luật-con--live-preview)
+  - [3. Ping Monitor đa giao thức (ICMP / TCP / HTTP + SSL)](#3-ping-monitor-đa-giao-thức-icmp--tcp--http--ssl)
+  - [4. NetOps Toolbox (6 Công cụ Tác nghiệp nhanh)](#4-netops-toolbox-6-công-cụ-tác-nghiệp-nhanh)
+  - [5. Sơ đồ mạng tự động (Network Topology)](#5-sơ-đồ-mạng-tự-động-network-topology)
+  - [6. Giám sát đa thiết bị chuyên sâu](#6-giám-sát-đa-thiết-bị-chuyên-sâu)
+  - [7. Thống kê 1 năm, Chẩn đoán L1/L2 + Optical DOM & Báo cáo](#7-thống-kê-1-năm-chẩn-đoán-l1l2--optical-dom--báo-cáo)
+- [Kiến trúc hệ thống & Hiệu năng](#kiến-trúc-hệ-thống--hiệu-năng)
 - [Cấu trúc thư mục & Bản đồ URL](#cấu-trúc-thư-mục--bản-đồ-url)
 - [Hướng dẫn Cài đặt & Nâng cấp](#hướng-dẫn-cài-đặt--nâng-cấp)
 - [Vận hành, Sao lưu & Bảo mật](#vận-hành-sao-lưu--bảo-mật)
 
 ---
 
-## Điểm nổi bật
+## Điểm nổi bật ở phiên bản v3.2
 
-* **Không phụ thuộc thư viện ngoài:** Chỉ cần `python3` và gói `snmp` có sẵn trên Ubuntu — không `pip install`, không `virtualenv`, không `npm/webpack`, không cần kết nối Internet khi vận hành.
-* **Tự động nhận diện thiết bị qua SNMP (Auto-Discovery):** Chỉ cần nhập IP và thông tin SNMPv2c/v3 — hệ thống tự nhận diện loại thiết bị (**Switch**, **Firewall/Gateway**, **UniFi Wi-Fi AP**, **Synology NAS**), model, serial, firmware và cấu hình số cổng RJ45/SFP.
-* **Giao diện chuyên nghiệp:** Thanh công cụ dọc thu gọn được (`228px` ↔ `62px`), 2 chế độ nền **Đen nhám / Sáng**, **5 màu nhấn**, biểu đồ và bong bóng chú thích **`ⓘ` Info Popover** gọn gàng.
-* **Siêu nhẹ & phản hồi tính bằng mili-giây:** Kiến trúc modular (17 module Python + 11 module JS lazy-load), SQLite WAL với 11 Secondary Index, HTTP/1.1 Keep-Alive + Gzip + ETag 304 và TTL Cache trên RAM.
+* **Hệ thống Cảnh báo Telegram chuyên sâu (`/alerts`):** Giao diện 2 cột gọn gàng, hỗ trợ nhiều Chat ID / Group ID & Forum Topic, **tùy chỉnh Mẫu tin nhắn HTML kèm khung Live Preview trực quan**, và **7 nhóm / 21 luật cảnh báo con** mở rộng dạng Accordion cho phép bật/tắt, chọn mức **Critical / Warning / Auto** và chỉnh ngưỡng ngay trên từng dòng.
+* **Ping Monitor chủ động (`/ping`):** Kết hợp ưu điểm của *Uptime Kuma* (dải 36 thanh Heartbeat + Uptime 24h/7d) và *SmokePing* (biểu đồ Grafana RTT Min/Avg/Max + Jitter + Packet Loss) cho 3 giao thức **ICMP**, **TCP Port** và **HTTP/HTTPS + đếm ngày hết hạn SSL**.
+* **NetOps Toolbox (`/toolbox`):** Bộ **6 công cụ tác nghiệp** chạy trực tiếp từ server Ubuntu (*Ping tức thì*, *Traceroute + PTR*, *DNS Lookup*, *TCP Port Scanner*, *Subnet Calculator*, *MAC OUI Offline + SNMP Quick Get/Walk*).
+* **Giao diện tinh gọn & Accordion đồng bộ:** Thanh sidebar chính rút gọn (`184px` ↔ `54px`), **cột Danh sách Thiết bị ghim cố định ngay bên phải sidebar chính** (chỉ giữ Tên, IP và Model), tự động thu gọn mục cũ khi mở mục mới trên toàn ứng dụng, 2 nền **Đen nhám / Sáng** + **5 màu nhấn**.
+* **100% Python 3 Standard Library & SQLite WAL:** Không cần `pip install`, không `virtualenv`, không `npm/build`; triển khai chuẩn hóa vào `/opt/network-manager` (`network-manager.service`).
 
 ---
 
@@ -43,143 +47,167 @@
 
 ### 1. NOC Dashboard tùy biến (13 Widget)
 
-Xây dựng trang giám sát trung tâm theo đúng nhu cầu vận hành với lưới 12 cột kéo-thả, tùy chỉnh độ rộng (`4 / 6 / 8 / 12`), lưu nhiều bố cục Preset (mặc định có sẵn **NOC Tổng quan** và **WAN, Firewall & Quang**) và tự động làm mới định kỳ:
+Lưới 12 cột kéo-thả, lưu nhiều bố cục Preset (*NOC Tổng quan* và *WAN, Firewall & Quang*) và tự động làm mới định kỳ:
 
 | Nhóm | Danh sách Widget hỗ trợ |
 | :--- | :--- |
-| **Tổng quan & Cảnh báo** | **Thẻ KPI Tổng quan** (chọn hiển thị thiết bị, cổng, WAN, Wi-Fi, NAS, VPN, ARP, cảnh báo) · **Trung tâm Cảnh báo & Sự cố** (lọc theo mức độ, bấm nhảy thẳng tới cổng lỗi) |
-| **Lưu lượng & Băng thông** | **Biểu đồ Lưu lượng WAN / Internet** (tùy chọn chế độ Mirror & bảng chi tiết từng ISP) · **Top Cổng lưu lượng cao** (theo GB hoặc Peak bps, tùy chọn ẩn Uplink) · **Biểu đồ Cổng ghim** (ghim tối đa nhiều cổng bất kỳ lên Dashboard) |
-| **Thiết bị & Hạ tầng** | **Tình trạng Thiết bị** (CPU / RAM / Temp / Uptime + Sparkline 24h, lọc theo vai trò/tầng) · **Tổng quan Wi-Fi (UniFi AP)** · **Lưu trữ NAS / Storage (Synology)** · **Quy hoạch Cổng theo Tầng / Switch** · **Trạng thái Hầm VPN (Site-to-Site)** · **Công suất Quang SFP / DOM** |
-| **Vận hành** | **Trạng thái Hệ thống & Quét SNMP** (chu kỳ 5p, Fast Poll 60s, dung lượng `metrics.db`) · **Ghi chú / Checklist Vận hành** |
+| **Tổng quan & Cảnh báo** | **Thẻ KPI Tổng quan** · **Trung tâm Cảnh báo & Sự cố** (bấm nhảy thẳng tới cổng lỗi) |
+| **Lưu lượng & Băng thông** | **Biểu đồ Lưu lượng WAN / Internet** (Grafana Style, aligned downsample) · **Top Cổng lưu lượng cao** · **Biểu đồ Cổng ghim** |
+| **Thiết bị & Hạ tầng** | **Tình trạng Thiết bị** (CPU/RAM/Temp + Sparkline 24h) · **Tổng quan Wi-Fi (UniFi AP)** · **Lưu trữ NAS (Synology)** · **Quy hoạch Cổng** · **Hầm VPN Site-to-Site** · **Công suất Quang SFP/DOM** |
+| **Vận hành** | **Trạng thái Hệ thống & Quét SNMP** · **Ghi chú / Checklist Vận hành** |
 
 ---
 
-### 2. Sơ đồ mạng tự động (Network Topology)
+### 2. Cảnh báo chủ động qua Telegram (7 Nhóm · 21 Luật con · Live Preview)
 
-* **Tự động dựng đồ thị Pure SVG** từ dữ liệu **LLDP, CDP, bảng cổng WAN** và phân nhóm trực quan theo từng tầng / phòng Server / khối WAN-ISP.
-* **Bộ lọc thông minh CDP đi xuyên switch trung gian:** Tự động loại bỏ liên kết ảo khi switch non-Cisco (như PLANET) cho gói multicast CDP đi xuyên qua làm 2 switch Cisco hai đầu nhìn nhầm nhau.
-* **Thiết kế trực quan v3.1:** Bộ icon phần cứng vector phẳng lớn (`1.38x`), nhãn thiết bị gọn chỉ giữ **Tên + IP**, trạng thái qua chấm LED trên icon và 3 chế độ hiển thị nhãn liên kết **`Nhãn: Gọn` → `Nhãn: Đủ` → `Nhãn: Hover`** tránh rối mắt khi có nhiều AP/NAS.
-* **Tương tác & Chỉnh sửa linh hoạt:** Kéo-thả sắp xếp vị trí thiết bị (tự lưu tọa độ vào SQLite), chế độ **Tự xếp** theo tầng/cấp độ, thêm/ẩn liên kết thủ công (kèm đo bps thực tế), đổi tên WAN Cloud, bảng Inspector bên phải kèm mini-chart 6h, và **xuất file SVG / PNG** giữ nguyên theme hiện tại.
-
----
-
-### 3. Giám sát đa thiết bị chuyên sâu
-
-#### Switch & Firewall / Gateway
-
-* **Switch (Cisco Catalyst / IOS / C1200 / C1300 / CBS / SG-SX, PLANET SGS/XGS và switch chuẩn Q-BRIDGE-MIB):**
-  * Vẽ **mặt trước thiết bị (Faceplate)** mô phỏng thực tế cụm cổng **Đồng RJ45** & **Quang SFP/SFP+** với 3 trạng thái: **Xanh** (đang dùng), **Vàng** (mới ngắt trong vòng `N` ngày), **Xám** (chưa sử dụng).
-  * Thu thập đầy đủ cấu hình **Access / Trunk / Native VLAN / Voice VLAN** (hỗ trợ cả `Q-BRIDGE-MIB` lẫn `Cisco per-VLAN VTP`), **cổng gộp LAG / Port-Channel** kèm danh sách cổng thành viên (`ifStack` + `LACP`), trạng thái **PoE**, bảng **MAC** tự ghép **IP từ ARP của Firewall**, lưu lại lịch sử thiết bị từng cắm gần nhất khi cổng tắt.
-* **Firewall / Gateway (FortiGate & router chuẩn IF-MIB):**
-  * Hiển thị **cây phân cấp Interface** từ RFC 2863 `ifStackTable` (`Physical → LAG → VLAN/Sub-If → VPN Tunnel`), hỗ trợ lọc nhanh và chế độ **Sửa layout** (gán tay loại VLAN/Tunnel hoặc interface cha, lưu cố định trong SQLite).
-  * Theo dõi **CPU, RAM, Active Sessions, cảm biến phần cứng (Temp / Fan / PSU)**, băng thông In/Out từng WAN/VPN và **bảng ARP toàn mạng** đối chiếu ngược về đúng Switch & Port.
-
-#### Synology NAS & UniFi Wi-Fi AP
-
-* **Synology NAS / Storage (`SYNOLOGY-SYSTEM/DISK/RAID-MIB`):**
-  * Giám sát nhiệt độ hệ thống, quạt System/CPU, nguồn PSU, danh sách **Storage Pool & Volume** (cảnh báo vàng ≥80%, đỏ ≥90% hoặc RAID Degraded/Crashed) và mô phỏng dải **khay ổ cứng vật lý (Bays)**.
-  * **Cơ chế chống cảnh báo giả cho ổ cứng:** Theo dõi biến động tăng mới (delta) cho các bộ đếm cộng dồn (`Reconnect`, `Bad Sector`, `ID Fail`) kèm nhật ký sự kiện — phân biệt rõ chỉ số cũ đứng yên trong ngưỡng an toàn với lỗi mới phát sinh.
-  * Tự động xác định cổng Switch mà NAS đang cắm (qua LLDP/CDP hoặc MAC/ARP) để nhảy nhanh sang cổng Switch tương ứng.
-* **UniFi Wi-Fi AP (`UBNT-UniFi-MIB` + `UCD/FROGFOOT-MIB`):**
-  * Theo dõi sức khỏe sóng vô tuyến (**RF Health**) theo từng băng tần `2.4 / 5 / 6 GHz`: kênh phát, công suất Tx, **Channel Utilization (Self Tx / Rx / Nhiễu đồng kênh Other BSS)**.
-  * Thống kê danh sách **SSID / VAP**, số lượng **Clients** theo từng băng tần, trạng thái cổng Uplink Ethernet/PoE (cảnh báo khi tụt 100M hoặc AP bị Isolated), và tự phát hiện lỗi bộ đếm `unifiVapTxRetries` trên firmware chipset MediaTek (U6-LR/U6-Lite) để tránh hiển thị số rác.
+* **Cài đặt Telegram Bot:** Hỗ trợ Bot Token (ẩn mật khẩu), nhiều Chat ID / Group ID cùng lúc, Forum Topic (`message_thread_id`), tiền tố chi nhánh (`{prefix}`), gắn link mở Web UI, gửi im lặng cho Warning/Resolved, kiểm tra `getMe` và gửi tin nhắn thử ngay trên giao diện.
+* **Mẫu tin nhắn tùy chỉnh & Live Preview:** Soạn riêng **Mẫu Cảnh báo** và **Mẫu Khôi phục** với các nút chèn biến nhanh (`{icon}`, `{tag}`, `{prefix}`, `{category}`, `{title}`, `{detail}`, `{time}`, `{link_line}`...), hỗ trợ thẻ HTML chuẩn Telegram (`<b>`, `<i>`, `<code>`, `<a>`) và xem trước trực tiếp trong khung chat Telegram (Dark/Light).
+* **7 nhóm / 21 luật cảnh báo mở rộng dạng Accordion:**
+  1. **Thiết bị & Hoạt động (SNMP):** Thiết bị Offline / Mất SNMP · Phát hiện Reboot bất thường.
+  2. **Đường truyền WAN & Hầm VPN:** Đường Internet WAN Down · Hầm VPN IPsec Site-to-Site Down.
+  3. **Ping Monitor & Chứng chỉ SSL:** Đích Ping Offline · Đích Ping chậm/mất gói · Chứng chỉ SSL/TLS sắp hết hạn (`≤ N ngày`).
+  4. **Tầng vật lý L1/L2 & Quang SFP (DOM):** Lỗi cổng L1/L2 Nghiêm trọng · Lỗi cổng L1/L2 Cảnh báo · Quang DOM Nghiêm trọng · Quang DOM Cảnh báo.
+  5. **Wi-Fi (UniFi AP):** AP Isolated · AP tụt tốc độ dây 100M · Tải kênh sóng RF cao (`CU ≥ %`).
+  6. **Lưu trữ Synology NAS:** Lỗi hệ thống / RAID Degraded · Ổ cứng cảnh báo (SMART/Bad Sector/Reconnect) · Dung lượng Volume sắp đầy (`≥ %`).
+  7. **Tài nguyên & Dung lượng Cổng:** CPU cao (`≥ %`) · RAM cao (`≥ %`) · Nhiệt độ cao (`≥ °C`) · Switch sắp hết cổng trống (`≥ %`).
+* **Chống spam & Bảo trì:** Đếm số chu kỳ lỗi liên tiếp trước khi gửi, thời gian Cooldown nhắc lại, tự gửi **ĐÃ KHÔI PHỤC (RESOLVED)**, **Khung giờ yên lặng (Quiet Hours)** (cho phép ngoại lệ Critical), **Chế độ Bảo trì (Mute 30p / 1h / 4h)** và tắt tiếng riêng từng sự cố lẻ.
 
 ---
 
-### 4. Thống kê lưu lượng & Lịch sử 1 năm
+### 3. Ping Monitor đa giao thức (ICMP / TCP / HTTP + SSL)
 
-* **Fast Poller 60 giây độc lập:** Chạy song song bằng `snmpbulkwalk`, ghi chuỗi thời gian vào file `metrics.db` riêng biệt (chế độ WAL + `WITHOUT ROWID`) để không ảnh hưởng luồng quét chính.
-* **Biểu đồ Pure SVG:** Nền tối `#14171c` liền khối (tự chuyển nền trắng ở chế độ Light), lưới mảnh, đồ thị chuyển sắc dọc mượt, hiển thị giá trị đỉnh ngay trên legend, tooltip căn cột thẳng hàng, thanh trạng thái Up/Down dưới trục X, kéo chuột để **Zoom** sâu và xuất **CSV / SVG / PNG**.
-* **Phân tích đa chiều:**
-  * **Tổng hợp WAN / Internet:** Gộp băng thông đa đường truyền (Avg / P95 / Peak / Tổng GB), hỗ trợ bật/tắt cổng khỏi tổng hợp WAN (đồng bộ với Sơ đồ mạng).
-  * **Top N toàn mạng:** Xếp hạng theo Tổng lưu lượng (GB), Peak bps, CPU (%) và RAM (%).
-  * **So sánh đa cổng (Compare Overlay):** Chồng tối đa 6 cổng bất kỳ lên cùng một biểu đồ để đối chiếu tải.
-  * **Chế độ Live 5 giây:** Đọc trực tiếp counter SNMP 64-bit mỗi 5 giây trên giao diện mà không làm phình cơ sở dữ liệu.
+* **3 chế độ đo chủ động:** **ICMP** (4 gói đo `Min / Avg / Max RTT`, `Jitter` và `Packet Loss %`), **TCP Port** (đo thời gian bắt tay cổng dịch vụ) và **HTTP / HTTPS** (kiểm tra mã `200..399` kèm tự động kiểm tra số ngày còn lại của chứng chỉ TLS/SSL).
+* **Giao diện & Lưu trữ:** Dải **36 thanh Heartbeat** xanh/vàng/đỏ, tỷ lệ **Uptime 24h / 7d**, biểu đồ Grafana (`1h / 6h / 24h / 7d`) vẽ `RTT Avg`, `RTT Max`, `Jitter` + thanh trạng thái `Up/Dn`, lưu chuỗi thời gian trong `metrics.db` (`ping_samples`), hỗ trợ **`+ Nhập từ thiết bị`** chỉ với 1 cú bấm.
 
 ---
 
-### 5. Chẩn đoán tầng vật lý L1/L2 & Công suất quang (Optical DOM)
+### 4. NetOps Toolbox (6 Công cụ Tác nghiệp nhanh)
 
-* **Phân tích lỗi gói tin L1/L2 (IF-MIB & EtherLike-MIB):** Tính delta tốc độ tăng (`/phút`) và tỷ lệ `%` so với tổng số gói qua cổng để lọc nhiễu, phát hiện chính xác: **lỗi CRC/FCS**, **Alignment**, **Late Collisions / Half-Duplex**, **lệch MTU / Jumbo Frame**, **tụt tốc độ cáp đồng `1G → 100M`**, **nghẽn bộ đệm In/Out Discards**, và **rớt gói / Down hầm VPN IPsec**.
-* **Giám sát công suất quang SFP / SFP+ (Optical DOM / SFF-8472):** Đọc **Rx (dBm), Tx (dBm), Nhiệt độ, Điện áp, Dòng Bias laser** (hỗ trợ PLANET DDM, Cisco Small Business `CISCOSB-PHY-MIB` và Cisco IOS `ENTITY-SENSOR-MIB`), ưu tiên ngưỡng EEPROM riêng của từng module và đưa ra gợi ý xử lý cụ thể (suy hao, mất quang LOS, chói quang Overload, lão hóa laser).
+Tất cả chạy trực tiếp từ server Ubuntu với kiểm tra đầu vào chặt (`shell=False`):
 
----
-
-### 6. Trình tạo Báo cáo Quản trị & Kỹ thuật
-
-* Hỗ trợ tùy biến **11 mục báo cáo** (bật/tắt, đổi tiêu đề, sắp xếp thứ tự, thêm mục nhận xét tùy chỉnh) và lưu nhiều mẫu (**Báo cáo Quản trị gửi Lãnh đạo** & **Báo cáo Kỹ thuật Vận hành**).
-* Tích hợp sẵn phân tích chuyên sâu: **Executive KPI**, **nhúng trực tiếp Sơ đồ mạng**, **hiệu năng WAN giờ hành chính**, **trạng thái VPN chi nhánh**, **phát hiện thiết bị Reboot trong kỳ**, **Top Uplink bão hòa (%) & Top Access**, **quy hoạch cổng trống theo tầng**, **chẩn đoán L1/L2**, **Optical DOM** và **Kiểm kê tài sản (Inventory)**.
-* Bản xem trước luôn giữ định dạng **giấy trắng chuyên nghiệp** kể cả khi đang bật Dark Mode; hỗ trợ **In / Lưu PDF** trực tiếp hoặc **Xuất file HTML độc lập**.
-
----
-
-### 7. Tìm kiếm toàn mạng & Giao diện v3.1
-
-* **Tìm kiếm tức thì (`Ctrl + K`):** Gõ bất kỳ **IP, địa chỉ MAC, Hostname, Description cổng, tên AP hoặc NAS** để tra cứu trên toàn mạng và nhảy thẳng tới đúng Switch, tự cuộn và nhấp nháy đúng cổng đang cắm trên mặt trước thiết bị.
-* **Tối ưu trải nghiệm người dùng:** Thanh công cụ dọc thu gọn được, nút **`Theme`** dạng popover ở đáy sidebar (**Đen nhám / Sáng + 5 màu nhấn**), phím tắt `Esc` đóng nhanh mọi hộp thoại, và hệ thống **`ⓘ` Info Popover** thay cho các thanh ghi chú dài chiếm diện tích màn hình.
+| # | Công cụ | Chức năng chính |
+| :---: | :--- | :--- |
+| 1 | **Ping Tức thì** | Chọn 4/10/20 gói, kích thước gói, chọn nhanh thiết bị, KPI Min/Avg/Max/Jitter/Loss + output đầy đủ |
+| 2 | **Traceroute** | Truy vết từng Hop, tự phân giải ngược **PTR Hostname** và vẽ thanh bar độ trễ |
+| 3 | **DNS Lookup** | Tra cứu `A / AAAA / PTR / MX / NS / TXT / CNAME / SOA` với DNS Server tùy chọn (OS, 8.8.8.8, 1.1.1.1, AD DNS) |
+| 4 | **Port Scanner** | Quét đa luồng tối đa 128 cổng TCP/lượt, 4 profile nhanh (*Web/Proxy*, *Windows/AD*, *Thiết bị mạng*, *Linux/NAS/DB*), đọc banner & TLS |
+| 5 | **Subnet Calculator** | Tính CIDR, dải Host khả dụng, Subnet Mask, Wildcard, nhị phân và bảng **chia Subnet con (`/24` → `/30`)** |
+| 6 | **MAC OUI & SNMP** | Tra hãng sản xuất từ địa chỉ MAC (từ điển OUI offline), tìm **Switch & Port** đang cắm MAC đó + **SNMPv2c Quick Get / Walk** |
 
 ---
 
-## Tối ưu hiệu năng
+### 5. Sơ đồ mạng tự động (Network Topology)
 
-Phiên bản v3.1 duy trì toàn bộ cơ chế tăng tốc của kiến trúc v3.0 và bổ sung **đồng bộ mốc thời gian (`keep_ts`)** khi giảm mật độ điểm WAN trên Dashboard:
+<p align="center">
+  <img src="docs/screenshots/preview_topology.png" alt="Network Manager v3.2 — Network Topology Dark Mode" width="100%">
+</p>
 
-| API / Tài nguyên | Thời gian phản hồi (Cold / Warm) | Payload sau Gzip | Cơ chế tối ưu |
-| :--- | :---: | :---: | :--- |
-| `/api/dashboard/data?range=24h` | ~100 ms / **4.7 ms** | ~6.4 KB | Single-pass Top GB+Peak, rollup 5m, aligned WAN downsample ≤180 điểm, TTL cache 20s |
-| `/api/metrics/top?kind=port_gb` | ~39 ms / **2.2 ms** | ~0.5 KB | Secondary Index `idx_pm_ts` & `idx_pmr_bucket_ts`, ưu tiên rollup 5m cho khung ≥6h |
-| `/api/topology` | ~6.8 ms / **2.2 ms** | ~1.5 KB | TTL cache 15s (tự xóa khi poll hoặc sửa sơ đồ) + Gzip |
-| `/api/overview` | ~4.4 ms / **3.6 ms** | ~1.1 KB | Gom đếm cổng & ARP thành 2 query toàn cục thay vì N query |
-| `/api/settings` | ~3.8 ms / **3.9 ms** | ~1.2 KB | Cache 60s cho 4 truy vấn `SELECT COUNT(*)` của `metrics.db` |
-| Static HTML / CSS / JS | **ETag 304 (0 B)** | ~4.6 KB HTML | HTTP/1.1 Keep-Alive, nén Gzip sẵn trong RAM, Lazy-load JS theo trang |
+* Dựng đồ thị **Pure SVG** tự động từ **LLDP, CDP, bảng WAN**, lọc liên kết CDP đi xuyên switch trung gian, bộ icon phần cứng phẳng lớn (`1.38x`), nhãn gọn **Tên + IP**, 3 chế độ nhãn **`Nhãn: Gọn` / `Đủ` / `Hover`**, kéo-thả lưu tọa độ, mini-chart 6h và xuất **SVG / PNG** giữ nguyên theme.
+
+---
+
+### 6. Giám sát đa thiết bị chuyên sâu
+
+<p align="center">
+  <img src="docs/screenshots/preview_devices.png" alt="Switch Faceplate, Optical DOM & FortiGate Interface Tree" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/preview_storage_wifi.png" alt="Synology NAS Bays/Volumes & UniFi AP RF/SSID" width="100%">
+</p>
+
+* **Switch (Cisco Catalyst/IOS/C1200/C1300/CBS/SG-SX, PLANET SGS/XGS):** Faceplate RJ45 & SFP+ 3 màu trạng thái, VLAN Access/Trunk/Voice, LAG members, PoE, MAC ↔ IP ARP và lưu lịch sử thiết bị cắm gần nhất.
+* **Firewall / Gateway (FortiGate):** Cây phân cấp Interface dạng Accordion từ `ifStackTable` (`Physical → LAG → VLAN → VPN Tunnel`), sửa layout cha-con/loại, Health (CPU/RAM/Sessions/Temp/Fan/PSU) và bảng ARP đối chiếu về Switch/Port.
+* **Synology NAS & UniFi Wi-Fi AP:** Khay ổ cứng, Storage Pool/Volume, cơ chế chống cảnh báo giả cho Reconnect/SMART; sóng Radio RF (CU% Self/Nhiễu), SSID/VAP, Clients theo băng tần và tự lọc lỗi `TxRetries` chipset MediaTek.
+
+---
+
+### 7. Thống kê 1 năm, Chẩn đoán L1/L2 + Optical DOM & Báo cáo
+
+* **Fast Poller 60 giây & Rollup 1 năm (`metrics.db`):** Raw 7d → 5m (30d) → 1h (365d) → 1d (365d); biểu đồ Grafana hỗ trợ Zoom kéo chuột, Live 5s, so sánh tối đa 6 cổng, xuất CSV/SVG/PNG.
+* **Chẩn đoán L1/L2 & Quang DOM:** Phân tích delta CRC/FCS, Half-Duplex, tụt 1G→100M, Discards, VPN rớt gói và công suất quang Rx/Tx/Temp/Bias (PLANET DDM, Cisco SB, Cisco IOS).
+* **Trình tạo Báo cáo Quản trị & Kỹ thuật:** 11 mục tùy biến, nhúng trực tiếp Sơ đồ mạng, xem trước nền giấy trắng chuẩn in **PDF / xuất HTML độc lập**.
+
+---
+
+## Kiến trúc hệ thống & Hiệu năng
+
+```mermaid
+flowchart LR
+    subgraph Devices["Hạ tầng Mạng"]
+        SW["Switch<br/>Cisco / PLANET"]
+        FW["Firewall<br/>FortiGate"]
+        AP["Wi-Fi AP<br/>UniFi"]
+        NAS["NAS Storage<br/>Synology"]
+        EXT["Đích Ping / Web<br/>ICMP · TCP · HTTPS"]
+    end
+
+    subgraph Backend["Network Manager v3.2 (Python 3 Stdlib)"]
+        POLL["Main Poller (5m)<br/>pollers/*"]
+        FAST["Fast Poller (60s)<br/>metrics.py"]
+        PING["Ping Monitor<br/>ping_monitor.py"]
+        ALRT["Alert Engine<br/>alerts.py"]
+        HTTP["HTTP/1.1 Server (:8091)<br/>Keep-Alive · Gzip · ETag 304"]
+    end
+
+    subgraph Storage["SQLite WAL + 14 Indexes"]
+        DB1[("switch_manager.db")]
+        DB2[("metrics.db")]
+    end
+
+    TG["Telegram Bot API<br/>(Custom HTML + Resolved)"]
+    UI["SPA Frontend (14 Lazy JS)<br/>Dark/Light · Grafana Charts"]
+
+    Devices --> POLL
+    Devices --> FAST
+    EXT --> PING
+    POLL --> DB1
+    FAST --> DB2
+    PING --> DB1
+    PING --> DB2
+    POLL --> ALRT
+    PING --> ALRT
+    ALRT -->|HTTPS POST| TG
+    DB1 --> HTTP
+    DB2 --> HTTP
+    HTTP <-->|REST API + Gzip| UI
+```
 
 ---
 
 ## Cấu trúc thư mục & Bản đồ URL
 
 ```text
-network-manager/
+/opt/network-manager/
 ├── app.py                        # Entrypoint, HTTP/1.1 + Gzip Server, SPA & REST API Router
-├── db.py                         # SQLite WAL, auto-migration, 11 secondary indexes, TTL cache
+├── db.py                         # SQLite WAL, auto-migration, 14 secondary indexes, TTL cache
 ├── snmp_core.py                  # Bảng OID chuẩn/vendor, wrapper net-snmp, hàm parse
-├── metrics.py                    # Fast Poller 60s, multi-tier rollup/prune 1 năm, Top/WAN/Sparklines
-├── pollers/
-│   ├── common.py                 # Entity discovery, Health, Optical DOM & chẩn đoán L1/L2
-│   ├── switch.py                 # Switch poller (Q-BRIDGE, Cisco IOS per-VLAN, LAG, LLDP/CDP)
-│   ├── gateway.py                # Firewall/Gateway poller (FortiGate, ifStack, WAN/VPN, ARP)
-│   ├── unifi_ap.py               # UniFi AP poller (UBNT-UniFi-MIB Radio/VAP/SSID/Clients)
-│   ├── synology_nas.py           # Synology NAS poller (Disk/RAID/Volume + chống false-positive)
-│   └── scheduler.py              # Auto-discovery SNMP & lập lịch quét song song
-├── features/
-│   ├── dashboard.py              # Engine NOC Dashboard 13 widget
-│   ├── topology.py               # Engine Sơ đồ mạng CDP/LLDP/WAN + lọc CDP xuyên
-│   ├── diagnostics.py            # Tổng hợp lỗi gói tin L1/L2 & Quang DOM toàn mạng
-│   ├── reports.py                # Engine Báo cáo điều hành & kỹ thuật tùy biến
-│   └── search.py                 # Tìm kiếm thông minh toàn mạng & bulk SNMP apply
+├── metrics.py                    # Fast Poller 60s, rollup/prune 1 năm, aligned WAN downsample
+├── pollers/                      # common.py, switch.py, gateway.py, unifi_ap.py, synology_nas.py, scheduler.py
+├── features/                     # dashboard.py, topology.py, diagnostics.py, reports.py, search.py,
+│                                 # alerts.py, ping_monitor.py, toolbox.py
 ├── static/
-│   ├── index.html                # Khung SPA Vertical Sidebar, Theme Popover & Info Popover
-│   ├── css/
-│   │   ├── app.css               # Stylesheet lõi (bảng, faceplate chassis, báo cáo)
-│   │   └── theme-v31.css         # Hệ thống Dark/Light, 5 Accent, Grafana Charts & Topology
-│   └── js/                       # 11 module JS (core.js + 10 module lazy-load theo trang)
+│   ├── index.html                # Khung SPA: Compact Sidebar + Docked Device Sub-Sidebar + Topbar
+│   ├── css/                      # app.css, theme-v31.css
+│   └── js/                       # 14 module JS (core.js + 13 module lazy-load theo route)
 ├── deploy/
 │   ├── install.sh                # Script cài mới / nâng cấp tự động (tự backup DB)
-│   └── switch-manager.service    # Systemd unit mẫu
+│   └── network-manager.service   # Systemd unit chuẩn (/opt/network-manager, cổng 8091)
 └── docs/
-    ├── screenshots/              # Ảnh minh họa giao diện cho README
-    └── Network_Manager_v3.1_Operational_Manual_FullCode.docx
+    ├── screenshots/              # 4 ảnh minh họa giao diện
+    └── Network_Manager_v3.2_Operational_Manual_FullCode.docx
 ```
 
 | URL Path | Module JS tải động | Chức năng |
 | :--- | :--- | :--- |
 | `/` hoặc `/dashboard` | `dashboard.js` | Trang chủ NOC Dashboard 13 widget |
-| `/devices/sw/<id>` | `switch.js` | Chi tiết Switch (mặt trước RJ45/SFP, VLAN, MAC, DOM) |
-| `/devices/gw/<id>` | `gateway.js` | Chi tiết Firewall / Gateway (cây interface, WAN/VPN, ARP) |
-| `/devices/ap/<id>` | `ap.js` | Chi tiết UniFi Wi-Fi AP (Radio RF, SSID, Clients, Uplink) |
-| `/devices/nas/<id>` | `nas.js` | Chi tiết Synology NAS (khay đĩa, RAID/Volume, sự kiện ổ) |
+| `/devices/{sw\|gw\|ap\|nas}/<id>` | `switch/gateway/ap/nas.js` | Chi tiết thiết bị + cột Danh sách Thiết bị bên phải sidebar |
 | `/topology` | `topology.js` | Sơ đồ mạng Pure SVG tương tác |
+| `/ping` | `ping.js` | Ping Monitor (ICMP / TCP / HTTP + SSL Expiry) |
 | `/stats` | `stats.js` | Thống kê WAN, Top N & So sánh đa cổng |
 | `/diagnostics` | `diagnostics.js` | Chẩn đoán L1/L2 & Công suất quang DOM toàn mạng |
+| `/alerts` | `alerts.js` | Trung tâm Cảnh báo, Telegram Bot, Mẫu Live Preview & 21 Luật |
+| `/toolbox` | `toolbox.js` | NetOps Toolbox (6 công cụ tác nghiệp) |
 | `/reports` | `reports.js` + `topology.js` | Trình tạo Báo cáo & In PDF / Xuất HTML |
 | `/settings` | `settings.js` | Cấu hình SNMP, CRUD thiết bị & bảo trì `metrics.db` |
 
@@ -188,55 +216,39 @@ network-manager/
 ## Hướng dẫn Cài đặt & Nâng cấp
 
 ### Yêu cầu hệ thống
-* **Hệ điều hành:** Ubuntu Server 22.04 LTS hoặc 24.04 LTS (`x86_64` / `ARM64`).
-* **Gói hệ thống:** `python3` (≥ 3.10), `snmp` (`snmpget`, `snmpwalk`, `snmpbulkwalk`), `curl`, `unzip`.
-* **Tường lửa:** Mở chiều ra `UDP/161` tới các thiết bị mạng; mở chiều vào `TCP/8091` (hoặc cổng tùy chỉnh) cho trình duyệt quản trị.
+* Ubuntu Server 22.04 LTS / 24.04 LTS (`x86_64` / `ARM64`).
+* Gói hệ thống: `python3` (≥ 3.10), `snmp`, `curl`, `unzip`, `traceroute`, `dnsutils`.
+* Tường lửa: Mở chiều ra `UDP/161` (SNMP), `ICMP` (Ping), `TCP/443` (Telegram API nếu bật cảnh báo); mở chiều vào `TCP/8091` cho Web UI.
 
-### Cài đặt nhanh bằng Script tự động
+### Cài mới hoặc Nâng cấp nhanh bằng Script tự động
 
 ```bash
-# 1. Tải mã nguồn về thư mục tạm
-git clone https://github.com/Andi5797/Network-Manager.git /tmp/network-manager-src
-cd /tmp/network-manager-src
+# 1. Cài gói hỗ trợ bổ sung cho NetOps Toolbox (tùy chọn)
+sudo apt update && sudo apt install -y python3 snmp curl unzip traceroute dnsutils
 
-# 2. Chạy script triển khai (tự cài gói snmp nếu thiếu, backup DB cũ, đánh index và bật systemd)
-sudo bash deploy/install.sh --dir /opt/network-manager --port 8091
-
-# 3. Dọn thư mục tạm
-rm -rf /tmp/network-manager-src
+# 2. Giải nén gói phát hành vào /tmp và chạy script triển khai
+rm -rf /tmp/network_manager_v32
+unzip network_manager_v3.2_final_github.zip -d /tmp/network_manager_v32
+cd /tmp/network_manager_v32
+sudo bash deploy/install.sh
+rm -rf /tmp/network_manager_v32
 ```
 
-> **Lưu ý khi nâng cấp từ bản cũ (`/opt/switch_manager`):** Script tự động dừng dịch vụ cũ, sao lưu nguyên vẹn `switch_manager.db` và `metrics.db` vào thư mục `backups/` trước khi ghi đè mã nguồn. Sau khi nâng cấp, nhấn **`Ctrl + F5`** trên trình duyệt để nạp CSS/JS mới.
-
-### Biến môi trường cấu hình (tùy chọn trong systemd)
-
-| Biến môi trường | Mặc định | Mô tả |
-| :--- | :--- | :--- |
-| `SWM_HOST` | `0.0.0.0` | Địa chỉ lắng nghe (nên đặt `127.0.0.1` nếu chạy sau Nginx HTTPS Reverse Proxy) |
-| `SWM_PORT` | `8091` | Cổng HTTP của giao diện Web |
-| `SWM_DB` | `<BASE_DIR>/switch_manager.db` | Đường dẫn file CSDL cấu hình & thiết bị |
-| `SWM_METRICS_DB` | `<BASE_DIR>/metrics.db` | Đường dẫn file CSDL lịch sử chuỗi thời gian 1 năm |
+*(Script tự động sao lưu nguyên vẹn `switch_manager.db` và `metrics.db` vào `/opt/network-manager/backups/pre_v32_<timestamp>/`, tạo các bảng & index mới và khởi động `network-manager.service`. Xong nhấn `Ctrl + F5` trên trình duyệt.)*
 
 ---
 
 ## Vận hành, Sao lưu & Bảo mật
 
 ```bash
-# Kiểm tra trạng thái & nhật ký dịch vụ
+# Trạng thái & log dịch vụ
 sudo systemctl status network-manager --no-pager
 sudo journalctl -u network-manager -n 50 --no-pager
 
-# Sao lưu nóng (Hot Backup) an toàn cho SQLite WAL
+# Sao lưu nóng (Hot Backup) cho SQLite WAL
 sudo sqlite3 /opt/network-manager/switch_manager.db \
   ".backup '/opt/network-manager/backups/nm_$(date +%F).db'"
-
-# Kiểm tra danh sách Index trên metrics.db (cần sudo do chế độ WAL)
-sudo sqlite3 /opt/network-manager/metrics.db \
-  "SELECT name, tbl_name FROM sqlite_master WHERE type='index';"
 ```
 
-### Khuyến nghị bảo mật
-* **Tuyệt đối không commit file `*.db`, `*.db-wal`, `*.db-shm`** lên Git (đã được chặn sẵn trong `.gitignore`) vì `switch_manager.db` chứa chuỗi SNMP Community / mật khẩu SNMPv3 của thiết bị.
-* **Khuyên dùng Reverse Proxy HTTPS (Nginx / Caddy)** phía trước cổng `8091` nếu truy cập qua mạng doanh nghiệp mở rộng hoặc VPN.
-* **Ưu tiên SNMPv3 (`authPriv` SHA/AES)** hoặc tối thiểu cấu hình **SNMP ACL** trên Switch/Firewall chỉ cho phép duy nhất IP của máy chủ Network Manager truy vấn Read-Only.
-````[cite: 14, 15]
+* Không commit file `*.db`, `*.db-wal`, `*.db-shm` lên Git (đã chặn sẵn trong `.gitignore`) vì chứa SNMP credentials & Telegram Bot Token.
+* Khuyên dùng Nginx HTTPS Reverse Proxy nếu truy cập từ mạng mở rộng và giới hạn SNMP ACL chỉ cho phép IP server Network Manager.

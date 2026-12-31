@@ -3,7 +3,7 @@
 from datetime import datetime
 import json, os, sqlite3, threading, time
 
-APP_VERSION = "3.1"
+APP_VERSION = "3.2"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("SWM_DB", os.path.join(BASE_DIR, "switch_manager.db"))
 METRICS_DB_PATH = os.environ.get("SWM_METRICS_DB", os.path.join(BASE_DIR, "metrics.db"))
@@ -34,6 +34,47 @@ METRICS_DEFAULTS = {
     "metrics_5m_days": "30",
     "metrics_1h_days": "365",
     "metrics_1d_days": "365",
+}
+
+
+PING_POLL_LOCK = threading.Lock()
+ALERT_EVAL_LOCK = threading.Lock()
+PING_STATE = {"running": False, "last_run_at": "", "last_duration_ms": 0, "ok_count": 0, "warn_count": 0, "down_count": 0, "last_summary": ""}
+ALERT_DEFAULTS = {
+    "tg_enabled": "0",
+    "tg_bot_token": "",
+    "tg_chat_id": "",
+    "tg_thread_id": "",
+    "tg_site_prefix": "[Network Manager]",
+    "tg_web_url": "",
+    "tg_silent_warn": "1",
+    "tg_tpl_alert": '{icon} <b>{prefix} · {tag}</b>\n• <b>Hạng mục:</b> {category}\n• <b>Sự kiện:</b> {title}\n• <b>Chi tiết:</b> {detail}\n• <b>Thời gian:</b> <code>{time}</code>\n{link_line}',
+    "tg_tpl_resolved": '🟢 <b>{prefix} · ĐÃ KHÔI PHỤC</b>\n• <b>Hạng mục:</b> {category}\n• <b>Sự kiện:</b> {title}\n• <b>Trạng thái:</b> {detail}\n• <b>Thời gian:</b> <code>{time}</code>\n{link_line}',
+    "alert_min_level": "warn",
+    "alert_fail_threshold": "2",
+    "alert_cooldown_min": "60",
+    "alert_send_resolved": "1",
+    "alert_quiet_enabled": "0",
+    "alert_quiet_start": "22:00",
+    "alert_quiet_end": "07:00",
+    "alert_quiet_allow_crit": "1",
+    "alert_mute_until": "0",
+    "alert_rule_device_down": "1",
+    "alert_rule_reboot": "1",
+    "alert_rule_wan_vpn": "1",
+    "alert_rule_ping": "1",
+    "alert_rule_l1l2": "1",
+    "alert_rule_dom": "1",
+    "alert_rule_wifi": "1",
+    "alert_rule_nas": "1",
+    "alert_rule_resource": "1",
+    "alert_cpu_pct": "90",
+    "alert_ram_pct": "90",
+    "alert_temp_c": "70",
+    "alert_nas_vol_pct": "85",
+    "alert_sw_full_pct": "90",
+    "ping_enabled": "1",
+    "ping_retention_days": "30",
 }
 
 _CACHE_LOCK = threading.Lock()
@@ -244,6 +285,67 @@ def init_db():
                     config_json TEXT NOT NULL,
                     updated_at TEXT DEFAULT ''
                 );
+                CREATE TABLE IF NOT EXISTS alert_states (
+                    alert_key TEXT PRIMARY KEY,
+                    category TEXT DEFAULT '',
+                    level TEXT DEFAULT 'warn',
+                    title TEXT DEFAULT '',
+                    detail TEXT DEFAULT '',
+                    device_id INTEGER DEFAULT 0,
+                    role TEXT DEFAULT '',
+                    if_index INTEGER DEFAULT 0,
+                    target_id INTEGER DEFAULT 0,
+                    fail_count INTEGER NOT NULL DEFAULT 0,
+                    active INTEGER NOT NULL DEFAULT 0,
+                    muted_until INTEGER NOT NULL DEFAULT 0,
+                    first_seen_ts INTEGER NOT NULL DEFAULT 0,
+                    last_seen_ts INTEGER NOT NULL DEFAULT 0,
+                    last_sent_ts INTEGER NOT NULL DEFAULT 0,
+                    last_resolved_ts INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE TABLE IF NOT EXISTS alert_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ts INTEGER NOT NULL,
+                    time_str TEXT DEFAULT '',
+                    event_type TEXT NOT NULL DEFAULT 'alert',
+                    level TEXT DEFAULT 'warn',
+                    category TEXT DEFAULT '',
+                    alert_key TEXT DEFAULT '',
+                    title TEXT DEFAULT '',
+                    detail TEXT DEFAULT '',
+                    tg_status TEXT DEFAULT 'skipped',
+                    tg_response TEXT DEFAULT ''
+                );
+                CREATE TABLE IF NOT EXISTS device_uptime_track (
+                    device_id INTEGER PRIMARY KEY,
+                    uptime_sec INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT DEFAULT '',
+                    FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE
+                );
+                CREATE TABLE IF NOT EXISTS ping_targets (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    host TEXT NOT NULL,
+                    probe_type TEXT NOT NULL DEFAULT 'icmp',
+                    port INTEGER NOT NULL DEFAULT 0,
+                    group_name TEXT DEFAULT 'Internet / DNS',
+                    interval_sec INTEGER NOT NULL DEFAULT 60,
+                    warn_ms REAL NOT NULL DEFAULT 80.0,
+                    crit_ms REAL NOT NULL DEFAULT 200.0,
+                    warn_loss_pct REAL NOT NULL DEFAULT 20.0,
+                    enabled INTEGER NOT NULL DEFAULT 1,
+                    last_status TEXT DEFAULT 'pending',
+                    last_rtt_ms REAL,
+                    last_rtt_min REAL,
+                    last_rtt_max REAL,
+                    last_jitter_ms REAL,
+                    last_loss_pct REAL,
+                    last_status_code INTEGER DEFAULT 0,
+                    ssl_days_left INTEGER DEFAULT -1,
+                    last_detail TEXT DEFAULT '',
+                    last_checked_at TEXT DEFAULT '',
+                    created_at TEXT DEFAULT ''
+                );
                 """
             )
             dev_cols = {r["name"] for r in conn.execute("PRAGMA table_info(devices)").fetchall()}
@@ -295,6 +397,7 @@ def init_db():
                 "snmp_retries": "1", "default_snmp_version": "2c", "default_snmp_community": "",
             }
             _def_settings.update(METRICS_DEFAULTS)
+            _def_settings.update(ALERT_DEFAULTS)
             for k, v in _def_settings.items():
                 conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v))
 
@@ -369,8 +472,19 @@ def init_db():
                 CREATE INDEX IF NOT EXISTS idx_mac_ip ON mac_entries(ip);
                 CREATE INDEX IF NOT EXISTS idx_mac_mac ON mac_entries(mac);
                 CREATE INDEX IF NOT EXISTS idx_ports_mode ON ports(device_id, mode);
+                CREATE INDEX IF NOT EXISTS idx_alert_hist_ts ON alert_history(ts DESC);
+                CREATE INDEX IF NOT EXISTS idx_alert_states_act ON alert_states(active, level);
                 """
             )
+            if conn.execute("SELECT COUNT(*) FROM ping_targets").fetchone()[0] == 0:
+                _p_ts = now_str()
+                conn.executemany(
+                    "INSERT INTO ping_targets (name, host, probe_type, port, group_name, interval_sec, warn_ms, crit_ms, warn_loss_pct, enabled, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    [
+                        ("Cloudflare DNS", "1.1.1.1", "icmp", 0, "Internet / DNS", 60, 60.0, 150.0, 20.0, 1, _p_ts),
+                        ("Google DNS", "8.8.8.8", "icmp", 0, "Internet / DNS", 60, 60.0, 150.0, 20.0, 1, _p_ts),
+                    ],
+                )
             conn.commit()
         finally:
             conn.close()
@@ -455,6 +569,18 @@ def init_metrics_db():
                     out_disc_d INTEGER DEFAULT 0,
                     PRIMARY KEY (device_id, if_index, ts)
                 ) WITHOUT ROWID;
+                CREATE TABLE IF NOT EXISTS ping_samples (
+                    target_id INTEGER NOT NULL,
+                    ts INTEGER NOT NULL,
+                    ok INTEGER NOT NULL DEFAULT 0,
+                    rtt_ms REAL,
+                    rtt_min REAL,
+                    rtt_max REAL,
+                    jitter_ms REAL,
+                    loss_pct REAL,
+                    status_code INTEGER DEFAULT 0,
+                    PRIMARY KEY (target_id, ts)
+                ) WITHOUT ROWID;
                 """
             )
             conn.executescript(
@@ -464,6 +590,7 @@ def init_metrics_db():
                 CREATE INDEX IF NOT EXISTS idx_pmr_bucket_ts ON port_metrics_rollup(bucket_sec, bucket_ts);
                 CREATE INDEX IF NOT EXISTS idx_dmr_bucket_ts ON device_metrics_rollup(bucket_sec, bucket_ts);
                 CREATE INDEX IF NOT EXISTS idx_pem_ts ON port_error_metrics(ts);
+                CREATE INDEX IF NOT EXISTS idx_pings_ts ON ping_samples(ts);
                 """
             )
             conn.commit()

@@ -175,6 +175,11 @@ def run_poll(target_device_id=None):
             conn.commit(); conn.close()
         POLL_STATE.update({"finished_at": finished, "current": "", "last_summary": summary})
         cache_invalidate()
+        try:
+            from features.alerts import evaluate_alerts
+            evaluate_alerts(scope="poll")
+        except Exception as _ae:
+            print(f"[POLL-ALERT] {_ae}", flush=True)
         return True, summary
     finally:
         POLL_STATE["running"] = False; POLL_LOCK.release()

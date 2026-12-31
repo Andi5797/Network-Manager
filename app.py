@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Network Manager v3.1 — Modular Entrypoint, HTTP/1.1 Keep-Alive + Gzip Server & SPA Router."""
+"""Network Manager v3.2 — Modular Entrypoint, HTTP/1.1 Keep-Alive + Gzip Server & SPA Router."""
 from datetime import datetime
 import gzip, json, os, re, shutil, sqlite3, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -27,6 +27,19 @@ from features.topology import get_topology_cached
 from features.diagnostics import query_diagnostics_overview
 from features.reports import generate_network_report
 from features.dashboard import default_dashboard_layouts, query_dashboard_data
+from features.alerts import (
+    check_telegram_bot, clear_alert_history, evaluate_alerts,
+    get_alert_config, mute_single_alert, query_alerts_overview,
+    save_alert_config, send_test_telegram, set_maintenance_mute,
+)
+from features.ping_monitor import (
+    delete_ping_target, import_devices_to_ping, ping_scheduler_loop,
+    query_ping_overview, query_ping_series, run_ping_cycle, upsert_ping_target,
+)
+from features.toolbox import (
+    query_toolbox_presets, tool_dns_lookup, tool_mac_lookup, tool_ping,
+    tool_port_scan, tool_snmp_quick, tool_subnet_calc, tool_traceroute,
+)
 
 
 class ReusableThreadingHTTPServer(ThreadingHTTPServer):
@@ -48,7 +61,7 @@ _STATIC_MIME = {
     ".ico": "image/x-icon",
 }
 SPA_PATH_RE = re.compile(
-    r"^/(?:|index\.html|dashboard|topology|stats|diagnostics|reports|settings|devices/(?:sw|gw|ap|nas)/\d+)$"
+    r"^/(?:|index\.html|dashboard|topology|stats|diagnostics|reports|alerts|ping|toolbox|settings|devices/(?:sw|gw|ap|nas)/\d+)$"
 )
 
 
@@ -530,6 +543,16 @@ class SwitchManagerHandler(BaseHTTPRequestHandler):
                 finally:
                     conn.close()
 
+            if path == "/api/alerts":
+                return self.send_json(query_alerts_overview())
+            if path == "/api/ping/overview":
+                return self.send_json(query_ping_overview())
+            mping_s = re.match(r"^/api/ping/series/(\d+)$", path)
+            if mping_s:
+                rng, ft, tt, _ = _parse_range_bounds(qs)
+                return self.send_json(query_ping_series(int(mping_s.group(1)), ft, tt, rng))
+            if path == "/api/toolbox/presets":
+                return self.send_json(query_toolbox_presets())
             if path == "/api/settings":
                 conn = get_conn()
                 try:
@@ -895,6 +918,48 @@ class SwitchManagerHandler(BaseHTTPRequestHandler):
                         conn.close()
                 return self.send_json({"ok": True, "id": saved_id, "message": f"Đã lưu mẫu báo cáo '{tname}'."})
 
+            if path == "/api/alerts/config":
+                return self.send_json({"ok": True, "config": save_alert_config(body), "message": "Đã lưu cấu hình cảnh báo & Telegram."})
+            if path == "/api/alerts/check-bot":
+                return self.send_json(check_telegram_bot(body.get("tg_bot_token") or ""))
+            if path == "/api/alerts/test":
+                return self.send_json(send_test_telegram(body))
+            if path == "/api/alerts/evaluate":
+                return self.send_json(evaluate_alerts(scope="all"))
+            if path == "/api/alerts/mute-global":
+                return self.send_json(set_maintenance_mute(body.get("minutes") or 0))
+            if path == "/api/alerts/mute-item":
+                return self.send_json(mute_single_alert(body.get("alert_key"), body.get("minutes") or 0))
+            if path == "/api/alerts/clear-history":
+                return self.send_json(clear_alert_history())
+            if path == "/api/ping/targets":
+                res = upsert_ping_target(body, target_id=None)
+                if res.get("ok") and res.get("id"):
+                    threading.Thread(target=run_ping_cycle, kwargs={"target_id": res["id"]}, daemon=True).start()
+                return self.send_json(res)
+            if path == "/api/ping/run":
+                tid = int(body["target_id"]) if body.get("target_id") else None
+                threading.Thread(target=run_ping_cycle, kwargs={"force_all": tid is None, "target_id": tid}, daemon=True).start()
+                return self.send_json({"ok": True, "message": "Đã kích hoạt kiểm tra Ping Monitor."})
+            if path == "/api/ping/import-devices":
+                res = import_devices_to_ping(body.get("device_ids") or [])
+                if res.get("added", 0) > 0:
+                    threading.Thread(target=run_ping_cycle, kwargs={"force_all": True}, daemon=True).start()
+                return self.send_json(res)
+            if path == "/api/toolbox/ping":
+                return self.send_json(tool_ping(body.get("host"), body.get("count", 4), body.get("size", 56)))
+            if path == "/api/toolbox/traceroute":
+                return self.send_json(tool_traceroute(body.get("host"), body.get("max_hops", 20)))
+            if path == "/api/toolbox/dns":
+                return self.send_json(tool_dns_lookup(body.get("query"), body.get("qtype", "A"), body.get("server", "")))
+            if path == "/api/toolbox/portscan":
+                return self.send_json(tool_port_scan(body.get("host"), body.get("ports", "22,80,443,445,3389,8091"), body.get("timeout", 1.5)))
+            if path == "/api/toolbox/subnet":
+                return self.send_json(tool_subnet_calc(body.get("cidr"), body.get("split_prefix")))
+            if path == "/api/toolbox/mac":
+                return self.send_json(tool_mac_lookup(body.get("mac")))
+            if path == "/api/toolbox/snmp":
+                return self.send_json(tool_snmp_quick(body.get("ip"), body.get("community"), body.get("oid", ".1.3.6.1.2.1.1.1.0"), body.get("mode", "get")))
             if path == "/api/poll":
                 dev_id = int(body["device_id"]) if body.get("device_id") else None
                 if POLL_STATE["running"]: return self.send_json({"ok": False, "message": "Đang có tiến trình quét chạy, vui lòng chờ."}, 409)
@@ -906,7 +971,18 @@ class SwitchManagerHandler(BaseHTTPRequestHandler):
         except Exception as e: return self.send_json({"error": str(e)}, 500)
 
     def do_PUT(self):
-        m = re.match(r"^/api/devices/(\d+)$", urlparse(self.path).path)
+        p_put = urlparse(self.path).path
+        mp_t = re.match(r"^/api/ping/targets/(\d+)$", p_put)
+        if mp_t:
+            try:
+                body = self.read_json()
+                res = upsert_ping_target(body, target_id=int(mp_t.group(1)))
+                if res.get("ok"):
+                    threading.Thread(target=run_ping_cycle, kwargs={"target_id": int(mp_t.group(1))}, daemon=True).start()
+                return self.send_json(res)
+            except ValueError as e: return self.send_json({"error": str(e)}, 400)
+            except Exception as e: return self.send_json({"error": str(e)}, 500)
+        m = re.match(r"^/api/devices/(\d+)$", p_put)
         if not m: return self.send_json({"error": "Not found"}, 404)
         dev_id = int(m.group(1))
         try:
@@ -951,6 +1027,9 @@ class SwitchManagerHandler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         p = urlparse(self.path).path
+        mp_d = re.match(r"^/api/ping/targets/(\d+)$", p)
+        if mp_d:
+            return self.send_json(delete_ping_target(int(mp_d.group(1))))
         md = re.match(r"^/api/dashboard/layouts/(\d+)$", p)
         if md:
             with DB_LOCK:
@@ -1000,6 +1079,7 @@ def main():
     init_metrics_db()
     threading.Thread(target=scheduler_loop, daemon=True).start()
     threading.Thread(target=metrics_scheduler_loop, daemon=True).start()
+    threading.Thread(target=ping_scheduler_loop, daemon=True).start()
     server = ReusableThreadingHTTPServer((HOST, PORT), SwitchManagerHandler)
     print(f"Network Manager v{APP_VERSION} đang chạy tại http://{HOST}:{PORT} (metrics DB: {METRICS_DB_PATH})", flush=True)
     try:

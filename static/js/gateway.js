@@ -2,8 +2,17 @@
 /* ==================== FORTIGATE TREE HIERARCHY VIEW ==================== */
 function toggleFgtNode(ev, ifIndex) {
   ev.stopPropagation();
-  if (fgtExpandedIds.has(ifIndex)) fgtExpandedIds.delete(ifIndex);
-  else fgtExpandedIds.add(ifIndex);
+  if (fgtExpandedIds.has(ifIndex)) {
+    fgtExpandedIds.delete(ifIndex);
+  } else {
+    const ports = currentGatewayData?.ports || [];
+    const cur = ports.find(p => p.if_index === ifIndex);
+    const pid = cur ? (cur.parent_if_index || 0) : 0;
+    ports.forEach(p => {
+      if ((p.parent_if_index || 0) === pid && p.if_index !== ifIndex) fgtExpandedIds.delete(p.if_index);
+    });
+    fgtExpandedIds.add(ifIndex);
+  }
   renderFgtTreeRows();
 }
 function toggleFgtEditLayout() {

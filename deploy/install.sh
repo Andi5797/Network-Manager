@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Network Manager v3.1 — Quick Deploy & Safe Upgrade Script (Ubuntu 22.04/24.04)
+# Network Manager v3.2 — Quick Deploy & Safe Upgrade Script (Ubuntu 22.04/24.04)
 # Usage:
-#   sudo bash deploy/install.sh [--dir /opt/switch_manager] [--port 8091]
+#   sudo bash deploy/install.sh [--dir /opt/network-manager] [--port 8091]
 # ==============================================================================
 set -euo pipefail
 
-INSTALL_DIR="/opt/switch_manager"
+INSTALL_DIR="/opt/network-manager"
 LISTEN_PORT="8091"
-SERVICE_NAME="switch-manager"
+SERVICE_NAME="network-manager"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dir)  INSTALL_DIR="$2"; shift 2 ;;
     --port) LISTEN_PORT="$2"; shift 2 ;;
     -h|--help)
-      echo "Usage: sudo bash deploy/install.sh [--dir /opt/switch_manager] [--port 8091]"
+      echo "Usage: sudo bash deploy/install.sh [--dir /opt/network-manager] [--port 8091]"
       exit 0 ;;
     *) echo "Unknown option: $1"; exit 1 ;;
   esac
@@ -30,12 +30,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 if [[ ! -f "${SRC_DIR}/app.py" || ! -d "${SRC_DIR}/static" || ! -d "${SRC_DIR}/pollers" ]]; then
-  echo "[ERROR] Khong tim thay ma nguon Network Manager v3.1 tai: ${SRC_DIR}"
+  echo "[ERROR] Khong tim thay ma nguon Network Manager v3.2 tai: ${SRC_DIR}"
   exit 1
 fi
 
 echo "================================================================"
-echo "  Network Manager v3.1 — Trien khai / Nang cap nhanh"
+echo "  Network Manager v3.2 — Trien khai / Nang cap nhanh"
 echo "  Source      : ${SRC_DIR}"
 echo "  Install Dir : ${INSTALL_DIR}"
 echo "  Listen Port : ${LISTEN_PORT}"
@@ -61,7 +61,7 @@ fi
 
 mkdir -p "${INSTALL_DIR}"
 TS="$(date +%Y%m%d_%H%M%S)"
-BACKUP_DIR="${INSTALL_DIR}/backups/pre_v31_${TS}"
+BACKUP_DIR="${INSTALL_DIR}/backups/pre_v32_${TS}"
 NEED_BK=0
 for f in switch_manager.db metrics.db app.py index.html; do
   [[ -f "${INSTALL_DIR}/${f}" ]] && NEED_BK=1
@@ -75,12 +75,12 @@ if [[ "${NEED_BK}" -eq 1 ]]; then
   echo "      Da sao luu DB & file cu vao: ${BACKUP_DIR}"
 fi
 
-echo "[3/6] Copy ma nguon modular v3.1 vao ${INSTALL_DIR}..."
+echo "[3/6] Copy ma nguon modular v3.2 vao ${INSTALL_DIR}..."
 rm -rf "${INSTALL_DIR}/pollers" "${INSTALL_DIR}/features" "${INSTALL_DIR}/static" "${INSTALL_DIR}/__pycache__"
 cp -f "${SRC_DIR}/app.py" "${SRC_DIR}/db.py" "${SRC_DIR}/snmp_core.py" "${SRC_DIR}/metrics.py" "${INSTALL_DIR}/"
 cp -a "${SRC_DIR}/pollers" "${SRC_DIR}/features" "${SRC_DIR}/static" "${INSTALL_DIR}/"
 mkdir -p "${INSTALL_DIR}/deploy"
-cp -a "${SRC_DIR}/deploy/install.sh" "${SRC_DIR}/deploy/switch-manager.service" "${INSTALL_DIR}/deploy/"
+cp -a "${SRC_DIR}/deploy/install.sh" "${SRC_DIR}/deploy/network-manager.service" "${INSTALL_DIR}/deploy/"
 [[ -f "${SRC_DIR}/README.md" ]] && cp -f "${SRC_DIR}/README.md" "${INSTALL_DIR}/"
 [[ -f "${SRC_DIR}/CHANGELOG.md" ]] && cp -f "${SRC_DIR}/CHANGELOG.md" "${INSTALL_DIR}/"
 chmod +x "${INSTALL_DIR}/app.py" "${INSTALL_DIR}/deploy/install.sh"
@@ -95,12 +95,12 @@ python3 -m py_compile \
   "${INSTALL_DIR}"/pollers/*.py \
   "${INSTALL_DIR}"/features/*.py
 
-python3 -c "import sys; sys.path.insert(0,'${INSTALL_DIR}'); import db; db.init_db(); db.init_metrics_db(); print('      DB schema & v3.1 indexes OK!')"
+python3 -c "import sys; sys.path.insert(0,'${INSTALL_DIR}'); import db; db.init_db(); db.init_metrics_db(); print('      DB schema & v3.2 indexes OK!')"
 
 echo "[5/6] Cau hinh systemd service (${SERVICE_NAME}.service)..."
 cat > "/etc/systemd/system/${SERVICE_NAME}.service" <<EOF
 [Unit]
-Description=Network Manager v3.1 - Network Infrastructure Monitor (SNMP)
+Description=Network Manager v3.2 - Network Infrastructure Monitor (SNMP)
 After=network-online.target
 Wants=network-online.target
 
@@ -141,7 +141,7 @@ fi
 
 echo ""
 echo "================================================================"
-echo "  TRIEN KHAI THANH CONG NETWORK MANAGER v3.1!"
+echo "  TRIEN KHAI THANH CONG NETWORK MANAGER v3.2!"
 echo "================================================================"
 SERVER_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 echo "  URL truy cap : http://${SERVER_IP:-127.0.0.1}:${LISTEN_PORT}/"
@@ -153,4 +153,4 @@ for ep in "/api/overview" "/api/dashboard/data?range=24h" "/api/metrics/top?kind
   curl -s --compressed -o /dev/null -w "code=%{http_code} time=%{time_total}s size=%{size_download}B\n" "http://127.0.0.1:${LISTEN_PORT}${ep}"
 done
 echo ""
-echo "  Luu y: Nhan Ctrl+F5 tren trinh duyet de tai giao dien v3.1 moi."
+echo "  Luu y: Nhan Ctrl+F5 tren trinh duyet de tai giao dien v3.2 moi."

@@ -1,5 +1,24 @@
 # Changelog — Network Manager
 
+## [v3.2] — 2026-12-31
+### Tính năng mới: Cảnh báo Telegram, Ping Monitor & NetOps Toolbox
+- **Menu Cảnh báo & Telegram (`/alerts`):**
+  - Bố cục cột menu dọc bên trái (4 mục: *Sự cố & Nhật ký*, *Cài đặt Telegram Bot*, *Mẫu & Preview tin nhắn*, *Luật & Ngưỡng cảnh báo*), mỗi mục chỉ giữ **1 nút `Lưu cài đặt`** duy nhất ở cuối trang kèm tự cuộn mượt lên dòng thông báo thành công màu xanh.
+  - Cấu hình Telegram Bot Token (ẩn mật khẩu), nhiều Chat ID / Group ID, Forum Topic (`message_thread_id`), kiểm tra `getMe` và gửi tin nhắn thử tức thì.
+  - **Tùy chỉnh Mẫu tin nhắn & Live Preview:** Tách riêng mẫu *Cảnh báo* và *Khôi phục*, chèn biến nhanh (`{icon}`, `{tag}`, `{prefix}`, `{category}`, `{title}`, `{detail}`, `{time}`, `{link_line}`), hỗ trợ thẻ HTML Telegram và xem trước thời gian thực trong khung chat Telegram mô phỏng.
+  - **7 nhóm / 21 luật cảnh báo con mở rộng dạng Accordion:** Bật/tắt độc lập từng lỗi nhỏ, hiển thị & tùy chỉnh phân loại mức độ (**Critical / Warning / Auto**) và ngưỡng số ngay trên từng dòng luật.
+  - Chống spam toàn diện: đếm số chu kỳ lỗi liên tiếp, Cooldown nhắc lại, tự gửi **ĐÃ KHÔI PHỤC**, Khung giờ yên lặng (Quiet Hours), Chế độ Bảo trì (Mute 30p/1h/4h) và tắt tiếng riêng từng sự cố.
+- **Menu Ping Monitor (`/ping`):**
+  - Giám sát chủ động 3 giao thức: **ICMP** (RTT Min/Avg/Max, Jitter & Packet Loss kiểu SmokePing), **TCP Port** và **HTTP/HTTPS** (tự động đếm ngày hết hạn chứng chỉ SSL).
+  - Giao diện kiểu Uptime Kuma với dải 36 thanh Heartbeat, Uptime 24h/7d, biểu đồ Grafana (`1h/6h/24h/7d`), nhập nhanh thiết bị 1-click và liên kết trực tiếp Cảnh báo Telegram.
+- **Menu NetOps Toolbox (`/toolbox`):**
+  - Bộ 6 công cụ tác nghiệp chạy trực tiếp từ server (`shell=False`): **Ping tức thì**, **Traceroute** (PTR + thanh độ trễ), **DNS Lookup**, **TCP Port Scanner** (4 profile nhanh + TLS/banner), **Subnet Calculator** (CIDR + chia Subnet con), và **MAC OUI Offline + SNMP Quick Get/Walk**.
+
+### Cải tiến Giao diện & Triển khai
+- **Thu gọn Menu chính (`184px` ↔ `54px`) & Cột Thiết bị ghim bên phải (`252px`):** Bỏ popup thả nổi che nội dung và bỏ số đếm trên nút `Thiết bị`; cột Danh sách Thiết bị tối giản chỉ hiển thị tên nhóm, tên tầng và `Tên / IP · Model`.
+- **Accordion đồng bộ toàn ứng dụng:** Mở một mục sẽ tự động thu gọn mục trước đó ở Menu phụ Thiết bị, Danh mục Luật cảnh báo và Cây Interface Firewall.
+- **Chuẩn hóa đường dẫn triển khai:** Cập nhật mặc định sang `/opt/network-manager` và `network-manager.service` trong `deploy/install.sh`.
+
 ## [v3.1] — 2026-12-31
 ### Giao diện & Trải nghiệm người dùng (NETworkManager + Grafana Style)
 - Đổi tên sản phẩm thành **Network Manager v3.1** (giữ nguyên tương thích nâng cấp trực tiếp cho `/opt/switch_manager` và `switch-manager.service`).

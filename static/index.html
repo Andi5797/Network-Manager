@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Network Manager v3.1</title>
+<title>Network Manager v3.2</title>
 <script>
 (function(){
   try {
@@ -15,8 +15,8 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="/static/css/app.css?v=3.1">
-<link rel="stylesheet" href="/static/css/theme-v31.css?v=3.1">
+<link rel="stylesheet" href="/static/css/app.css?v=3.2">
+<link rel="stylesheet" href="/static/css/theme-v31.css?v=3.2">
 </head>
 <body>
 <div class="app-shell" id="appShell">
@@ -34,7 +34,7 @@
         </span>
         <span class="sb-brand-txt">
           <span class="sb-brand-name">Network Manager</span>
-          <span class="sb-brand-ver">v3.1</span>
+          <span class="sb-brand-ver">v3.2</span>
         </span>
       </div>
       <button type="button" class="sb-collapse-btn" id="btnSbCollapse" onclick="toggleSidebar()" title="Thu gọn / Mở rộng thanh công cụ">
@@ -49,23 +49,19 @@
         <span class="sb-lbl">Dashboard</span>
       </button>
 
-      <div class="nav-dropdown sb-dev-wrap" id="devDropdownWrap" onmouseenter="onDevMenuEnter()" onmouseleave="onDevMenuLeave()">
-        <button id="btnDevMenu" class="sb-item" onclick="toggleDevMenu(event)" data-tip="Thiết bị">
-          <span class="sb-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="6" rx="1.5"/><rect x="2" y="14" width="20" height="6" rx="1.5"/><circle cx="6" cy="7" r="0.8" fill="currentColor"/><circle cx="6" cy="17" r="0.8" fill="currentColor"/><line x1="15" y1="7" x2="18" y2="7"/><line x1="15" y1="17" x2="18" y2="17"/></svg></span>
-          <span class="sb-lbl">Thiết bị</span>
-          <span class="sb-count" id="sbDevCount">0</span>
-          <span class="sb-chev"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></span>
-        </button>
-        <div class="dev-menu-panel" id="devMenuPanel">
-          <div class="dev-menu-search"><input id="devFilterInput" type="text" placeholder="Lọc nhanh theo tên, IP, tầng..." oninput="renderDevDropdownList()"></div>
-          <div class="dev-menu-list" id="devMenuList"></div>
-          <div class="dev-menu-foot"><span id="devMenuSummary">0 thiết bị</span><a onclick="openAddFromMenu()">+ Thêm thiết bị</a></div>
-        </div>
-      </div>
+      <button id="btnDevMenu" class="sb-item" onclick="openDevicesTab(event)" data-tip="Thiết bị">
+        <span class="sb-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="6" rx="1.5"/><rect x="2" y="14" width="20" height="6" rx="1.5"/><circle cx="6" cy="7" r="0.8" fill="currentColor"/><circle cx="6" cy="17" r="0.8" fill="currentColor"/><line x1="15" y1="7" x2="18" y2="7"/><line x1="15" y1="17" x2="18" y2="17"/></svg></span>
+        <span class="sb-lbl">Thiết bị</span>
+      </button>
 
       <button id="btnTopoMenu" class="sb-item" onclick="selectTab('topo')" data-tip="Sơ đồ mạng">
         <span class="sb-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><line x1="12" y1="7.5" x2="12" y2="12"/><line x1="12" y1="12" x2="6.6" y2="17"/><line x1="12" y1="12" x2="17.4" y2="17"/></svg></span>
         <span class="sb-lbl">Sơ đồ mạng</span>
+      </button>
+
+      <button id="btnPingMenu" class="sb-item" onclick="selectTab('ping')" data-tip="Ping Monitor">
+        <span class="sb-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l2.5-6 4 12 3-7 2 1H22"/></svg></span>
+        <span class="sb-lbl">Ping Monitor</span>
       </button>
 
       <div class="sb-sec-lbl">Phân tích</div>
@@ -77,6 +73,17 @@
       <button id="btnDiagMenu" class="sb-item" onclick="selectTab('diag')" data-tip="Chẩn đoán">
         <span class="sb-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span>
         <span class="sb-lbl">Chẩn đoán</span>
+      </button>
+
+      <button id="btnAlertsMenu" class="sb-item" onclick="selectTab('alerts')" data-tip="Cảnh báo Telegram">
+        <span class="sb-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
+        <span class="sb-lbl">Cảnh báo</span>
+        <span class="sb-alert-cnt" id="sbAlertCount" style="display:none;">0</span>
+      </button>
+
+      <button id="btnToolboxMenu" class="sb-item" onclick="selectTab('toolbox')" data-tip="NetOps Toolbox">
+        <span class="sb-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>
+        <span class="sb-lbl">NetOps Toolbox</span>
       </button>
 
       <button id="btnReportMenu" class="sb-item" onclick="selectTab('report')" data-tip="Báo cáo">
@@ -130,6 +137,16 @@
     </div>
   </aside>
 
+  <aside class="dev-subbar" id="devSubBar" aria-label="Danh sách thiết bị">
+    <div class="dev-sb-hdr">
+      <span class="dev-sb-title">Danh sách Thiết bị</span>
+      <button type="button" class="dev-sb-close" onclick="toggleDevSubbar(false)" title="Thu gọn danh sách thiết bị">‹</button>
+    </div>
+    <div class="dev-menu-search"><input id="devFilterInput" type="text" placeholder="Lọc nhanh tên, IP, tầng..." oninput="renderDevDropdownList()"></div>
+    <div class="dev-menu-list" id="devMenuList"></div>
+    <div class="dev-menu-foot"><span id="devMenuSummary">0 thiết bị</span><a onclick="openAddFromMenu()">+ Thêm</a></div>
+  </aside>
+
   <div class="sb-mobile-overlay" id="sbOverlay" onclick="closeMobileSidebar()"></div>
 
   <div class="app-main">
@@ -163,6 +180,6 @@
 <div id="chartTip" class="chart-tip"></div>
 <div id="infoPopover" class="info-popover" role="dialog" aria-hidden="true"></div>
 
-<script src="/static/js/core.js?v=3.1"></script>
+<script src="/static/js/core.js?v=3.2"></script>
 </body>
 </html>

@@ -167,24 +167,75 @@ async function refreshOverviewSilent(force = false) {
   try { overview = await api("/api/overview"); updatePollBadge(); renderNavState(); } catch (_) {}
 }
 
-/* ========== DROPDOWN MENU ========== */
-function onDevMenuEnter() { clearTimeout(devMenuHoverTimer); document.getElementById("devDropdownWrap").classList.add("open"); renderDevDropdownList(); refreshOverviewSilent(false); }
-function onDevMenuLeave() { if (devMenuPinned) return; devMenuHoverTimer = setTimeout(() => { if (!devMenuPinned) document.getElementById("devDropdownWrap").classList.remove("open"); }, 200); }
-function toggleDevMenu(ev) {
-  ev.stopPropagation();
-  const w = document.getElementById("devDropdownWrap");
-  if (devMenuPinned && w.classList.contains("open")) { devMenuPinned = false; w.classList.remove("open"); }
-  else { devMenuPinned = true; w.classList.add("open"); renderDevDropdownList(); refreshOverviewSilent(true); setTimeout(() => document.getElementById("devFilterInput")?.focus(), 40); }
+/* ========== DOCKED DEVICE SUB-SIDEBAR (v3.2) ========== */
+let lastDeviceTab = null;
+let devSubbarHiddenByUser = false;
+
+function isDeviceTab(tab) {
+  if (tab === null || tab === undefined || tab === "") return false;
+  return !["dashboard", "settings", "topo", "stats", "diag", "report", "alerts", "ping", "toolbox"].includes(tab);
 }
-function closeDevMenu() { devMenuPinned = false; document.getElementById("devDropdownWrap")?.classList.remove("open"); }
-document.addEventListener("click", (e) => { if (!e.target.closest("#devDropdownWrap")) closeDevMenu(); if (!e.target.closest("#themeDropdownWrap")) closeThemeMenu(); if (!e.target.closest(".search-wrap")) document.getElementById("searchDD").style.display = "none"; if (!e.target.closest("#infoPopover") && !e.target.closest(".info-i-btn") && !e.target.closest(".status-chip") && !e.target.closest("#pollBadge")) closeInfoPopover(); });
-document.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); const inp = document.getElementById("globalSearch"); if (inp) { inp.focus(); inp.select(); } return; } if (e.key === "Escape") { closeDevMenu(); closeThemeMenu(); closeInfoPopover(); closeMobileSidebar(); document.getElementById("searchDD").style.display = "none"; if (typeof closeTopoModal === 'function') closeTopoModal(); closeMetricsModal(); if (typeof closeDashModal === 'function') closeDashModal(); } });
+
+function getDefaultDeviceTab() {
+  if (lastDeviceTab && isValidTab(lastDeviceTab)) return lastDeviceTab;
+  if (overview.switches?.length) return overview.switches[0].id;
+  if (overview.gateways?.length) return "gw_" + overview.gateways[0].id;
+  if (overview.aps?.length) return "ap_" + overview.aps[0].id;
+  if (overview.nas?.length) return "nas_" + overview.nas[0].id;
+  return null;
+}
+
+function syncDevSubbarLayout() {
+  const shell = document.getElementById("appShell");
+  const sub = document.getElementById("devSubBar");
+  if (!shell || !sub) return;
+  const show = isDeviceTab(activeTab) && !devSubbarHiddenByUser;
+  shell.classList.toggle("dev-sb-open", show);
+  sub.classList.toggle("open", show);
+}
+
+function toggleDevSubbar(forceState) {
+  devSubbarHiddenByUser = (forceState === undefined) ? !devSubbarHiddenByUser : !forceState;
+  syncDevSubbarLayout();
+}
+
+function openDevicesTab(ev) {
+  if (ev) ev.stopPropagation();
+  if (isDeviceTab(activeTab)) {
+    toggleDevSubbar();
+    return;
+  }
+  devSubbarHiddenByUser = false;
+  const target = getDefaultDeviceTab();
+  if (target !== null) selectTab(target);
+  else openAddFromMenu("switch");
+}
+
+function onDevMenuEnter() {}
+function onDevMenuLeave() {}
+function toggleDevMenu(ev) { openDevicesTab(ev); }
+function closeDevMenu() {
+  if (window.innerWidth <= 900) {
+    devSubbarHiddenByUser = true;
+    syncDevSubbarLayout();
+  }
+}
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#themeDropdownWrap")) closeThemeMenu();
+  if (!e.target.closest(".search-wrap")) { const sd = document.getElementById("searchDD"); if (sd) sd.style.display = "none"; }
+  if (!e.target.closest("#infoPopover") && !e.target.closest(".info-i-btn") && !e.target.closest(".status-chip") && !e.target.closest("#pollBadge")) closeInfoPopover();
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); const inp = document.getElementById("globalSearch"); if (inp) { inp.focus(); inp.select(); } return; }
+  if (e.key === "Escape") { closeThemeMenu(); closeInfoPopover(); closeMobileSidebar(); const sd = document.getElementById("searchDD"); if (sd) sd.style.display = "none"; if (typeof closeTopoModal === 'function') closeTopoModal(); closeMetricsModal(); if (typeof closeDashModal === 'function') closeDashModal(); }
+});
 
 function toggleDevCategory(ev, cat) {
   ev.stopPropagation();
-  devMenuExpanded[cat] = !devMenuExpanded[cat];
-  const totDevs = (overview.switches?.length || 0) + (overview.aps?.length || 0) + (overview.gateways?.length || 0) + (overview.nas?.length || 0);
-  const cntEl = document.getElementById("sbDevCount"); if (cntEl) cntEl.textContent = String(totDevs);
+  const willOpen = !devMenuExpanded[cat];
+  Object.keys(devMenuExpanded).forEach(k => { devMenuExpanded[k] = false; });
+  devMenuExpanded[cat] = willOpen;
   renderDevDropdownList();
 }
 
@@ -195,8 +246,10 @@ function renderDevDropdownList() {
   const aps = allAp.filter(ap => !q || `${ap.hostname} ${ap.ip} ${ap.location} ${ap.model} ${(ap.ap_summary?.ssids||[]).join(" ")} wifi ap unifi`.toLowerCase().includes(q));
   const gws = allGw.filter(gw => !q || `${gw.hostname} ${gw.ip} ${gw.location} ${gw.model} firewall gateway arp`.toLowerCase().includes(q));
   const nass = allNas.filter(nd => !q || `${nd.hostname} ${nd.ip} ${nd.location} ${nd.model} ${nd.serial_num||""} nas storage synology`.toLowerCase().includes(q));
-  document.getElementById("devMenuSummary").textContent = `${allSw.length} SW · ${allAp.length} AP · ${allGw.length} FW` + (allNas.length ? ` · ${allNas.length} NAS` : "");
+  const sumEl = document.getElementById("devMenuSummary");
+  if (sumEl) sumEl.textContent = `${allSw.length + allAp.length + allGw.length + allNas.length} thiết bị`;
   const el = document.getElementById("devMenuList");
+  if (!el) return;
   if (q && !sws.length && !aps.length && !gws.length && !nass.length) {
     el.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);font-size:12.5px;">Không tìm thấy thiết bị phù hợp.</div>`;
     return;
@@ -206,95 +259,42 @@ function renderDevDropdownList() {
     const groups = {};
     list.forEach(item => { const loc = item.location || "Chưa phân tầng"; (groups[loc] = groups[loc] || []).push(item); });
     return Object.keys(groups).sort((a, b) => a.localeCompare(b, "vi")).map(loc =>
-      `<div class="dev-group-hdr">${esc(loc)} (${groups[loc].length})</div>` + groups[loc].map(rowFn).join("")
+      `<div class="dev-group-hdr">${esc(loc)}</div>` + groups[loc].map(rowFn).join("")
     ).join("");
   }
 
+  function renderDeviceRow(item, tabVal, onClickArg) {
+    const dot = item.last_poll_status === "ok" ? "ds-ok" : (item.last_poll_status === "error" ? "ds-err" : "ds-pending");
+    const subParts = [item.ip, item.model].filter(Boolean).map(esc).join(" · ");
+    return `<div class="dev-menu-item indented ${activeTab === tabVal ? "selected" : ""}" onclick="closeDevMenu();selectTab(${onClickArg})">
+      <div class="dev-mi-left" style="width:100%;">
+        <span class="dev-status-dot ${dot}" title="${esc(item.last_poll_error || item.last_poll_status || "")}"></span>
+        <div style="min-width:0;flex:1;">
+          <div class="dev-mi-name">${esc(item.hostname)}</div>
+          <div class="dev-mi-sub">${subParts}</div>
+        </div>
+      </div>
+    </div>`;
+  }
+
   let html = "";
-
-  // 1. Mục Switch (mở rộng ra list các switch)
   const swOpen = q ? sws.length > 0 : !!devMenuExpanded.switch;
-  const swOk = sws.filter(x => x.last_poll_status === "ok").length;
-  html += `<div class="dev-cat-hdr ${swOpen ? "open" : ""}" onclick="toggleDevCategory(event,'switch')">
-    <div class="dev-cat-left"><span class="dev-cat-chev">${swOpen ? "&#9660;" : "&#9654;"}</span><span>Switch</span><span class="dev-cat-cnt">${sws.length}</span></div>
-    <span class="dev-cat-sub">${swOk}/${sws.length} OK</span>
-  </div>`;
-  if (swOpen) {
-    html += `<div class="dev-cat-body">${sws.length ? renderGroupedRows(sws, sw => {
-      const dot = sw.last_poll_status === "ok" ? "ds-ok" : (sw.last_poll_status === "error" ? "ds-err" : "ds-pending");
-      const pct = sw.counts.total ? Math.min(100, Math.round((sw.counts.active / sw.counts.total) * 100)) : 0;
-      const cpuTxt = (sw.cpu_pct !== undefined && sw.cpu_pct >= 0) ? ` · CPU ${sw.cpu_pct}%` : "";
-      return `<div class="dev-menu-item indented ${activeTab===sw.id?"selected":""}" onclick="closeDevMenu();selectTab(${sw.id})">
-        <div class="dev-mi-left"><span class="dev-status-dot ${dot}" title="${esc(sw.last_poll_error || sw.last_poll_status)}"></span>
-          <div style="min-width:0;"><div class="dev-mi-name">${esc(sw.hostname)}</div><div class="dev-mi-sub">${esc(sw.ip)}${sw.model?" · "+esc(sw.model):""}${cpuTxt}</div></div></div>
-        <div class="dev-mi-right"><div class="dev-mi-ratio">${sw.counts.active}/${sw.counts.total}</div><div class="mini-bar"><div class="mini-bar-fill" style="width:${pct}%"></div></div></div>
-      </div>`;
-    }) : `<div style="padding:10px 24px;color:var(--muted);font-size:12px;">Chưa có Switch nào.</div>`}</div>`;
-  }
+  html += `<div class="dev-cat-hdr ${swOpen ? "open" : ""}" onclick="toggleDevCategory(event,'switch')"><div class="dev-cat-left"><span class="dev-cat-chev">${swOpen ? "&#9660;" : "&#9654;"}</span><span>Switch</span></div></div>`;
+  if (swOpen) html += `<div class="dev-cat-body">${sws.length ? renderGroupedRows(sws, sw => renderDeviceRow(sw, sw.id, sw.id)) : `<div style="padding:10px 20px;color:var(--muted);font-size:12px;">Chưa có Switch nào.</div>`}</div>`;
 
-  // 2. Mục Wi-Fi AP (UniFi) — mở rộng ra list các AP
   const apOpen = q ? aps.length > 0 : !!devMenuExpanded.ap;
-  const apClientsTot = aps.reduce((acc, a) => acc + Math.max(0, a.clients_count || 0), 0);
-  html += `<div class="dev-cat-hdr ${apOpen ? "open" : ""}" onclick="toggleDevCategory(event,'ap')">
-    <div class="dev-cat-left"><span class="dev-cat-chev">${apOpen ? "&#9660;" : "&#9654;"}</span><span>Wi-Fi AP</span><span class="dev-cat-cnt">${aps.length}</span></div>
-    <span class="dev-cat-sub">${aps.length ? `${apClientsTot} clients` : "UniFi SNMP"}</span>
-  </div>`;
-  if (apOpen) {
-    html += `<div class="dev-cat-body">${aps.length ? renderGroupedRows(aps, ap => {
-      const apTab = "ap_" + ap.id;
-      const dot = ap.last_poll_status === "ok" ? "ds-ok" : (ap.last_poll_status === "error" ? "ds-err" : "ds-pending");
-      const cl = ap.clients_count >= 0 ? ap.clients_count : 0;
-      const cu = ap.ap_summary?.max_cu_pct;
-      const cuTxt = cu !== undefined && cu > 0 ? ` · CU ${cu}%` : "";
-      return `<div class="dev-menu-item indented ${activeTab===apTab?"selected":""}" onclick="closeDevMenu();selectTab('${apTab}')">
-        <div class="dev-mi-left"><span class="dev-status-dot ${dot}" title="${esc(ap.last_poll_error || ap.last_poll_status)}"></span>
-          <div style="min-width:0;"><div class="dev-mi-name">${esc(ap.hostname)}</div><div class="dev-mi-sub">${esc(ap.ip)}${ap.model?" · "+esc(ap.model):""}${cuTxt}</div></div></div>
-        <div class="dev-mi-right"><span class="b-ap">${cl} clients</span></div>
-      </div>`;
-    }) : `<div style="padding:10px 24px;color:var(--muted);font-size:12px;">Chưa có Wi-Fi AP nào. <a style="color:var(--accent);font-weight:600;cursor:pointer;" onclick="openAddFromMenu('ap')">+ Thêm AP UniFi</a></div>`}</div>`;
-  }
+  html += `<div class="dev-cat-hdr ${apOpen ? "open" : ""}" onclick="toggleDevCategory(event,'ap')"><div class="dev-cat-left"><span class="dev-cat-chev">${apOpen ? "&#9660;" : "&#9654;"}</span><span>Wi-Fi AP</span></div></div>`;
+  if (apOpen) html += `<div class="dev-cat-body">${aps.length ? renderGroupedRows(aps, ap => renderDeviceRow(ap, "ap_" + ap.id, "'ap_" + ap.id + "'")) : `<div style="padding:10px 20px;color:var(--muted);font-size:12px;">Chưa có Wi-Fi AP nào.</div>`}</div>`;
 
-  // 3. Mục Firewall / Gateway — mở rộng ra list các Firewall
   if (gws.length || !q) {
     const gwOpen = q ? gws.length > 0 : !!devMenuExpanded.gateway;
-    html += `<div class="dev-cat-hdr ${gwOpen ? "open" : ""}" onclick="toggleDevCategory(event,'gateway')">
-      <div class="dev-cat-left"><span class="dev-cat-chev">${gwOpen ? "&#9660;" : "&#9654;"}</span><span>Firewall / Gateway</span><span class="dev-cat-cnt">${gws.length}</span></div>
-      <span class="dev-cat-sub">${gws.length ? `${gws.reduce((s,g)=>s+(g.arp_count||0),0)} ARP` : ""}</span>
-    </div>`;
-    if (gwOpen) {
-      html += `<div class="dev-cat-body">${gws.length ? gws.map(gw => {
-        const gwTab = "gw_" + gw.id, dot = gw.last_poll_status === "ok" ? "ds-ok" : (gw.last_poll_status === "error" ? "ds-err" : "ds-pending");
-        const c = gw.counts || { active: 0, total: 0 };
-        const cpuTxt = (gw.cpu_pct !== undefined && gw.cpu_pct >= 0) ? ` · CPU ${gw.cpu_pct}%` : "";
-        return `<div class="dev-menu-item indented ${activeTab===gwTab?"selected":""}" onclick="closeDevMenu();selectTab('${gwTab}')">
-          <div class="dev-mi-left"><span class="dev-status-dot ${dot}"></span>
-            <div style="min-width:0;"><div class="dev-mi-name">${esc(gw.hostname)}</div><div class="dev-mi-sub">${esc(gw.ip)}${gw.model?" · "+esc(gw.model):""}${cpuTxt}</div></div></div>
-          <div class="dev-mi-right"><div class="dev-mi-ratio">${c.total?(c.active+"/"+c.total):""}</div><span class="badge b-info">${gw.arp_count || 0} ARP</span></div>
-        </div>`;
-      }).join("") : `<div style="padding:10px 24px;color:var(--muted);font-size:12px;">Chưa có Firewall / Gateway nào.</div>`}</div>`;
-    }
+    html += `<div class="dev-cat-hdr ${gwOpen ? "open" : ""}" onclick="toggleDevCategory(event,'gateway')"><div class="dev-cat-left"><span class="dev-cat-chev">${gwOpen ? "&#9660;" : "&#9654;"}</span><span>Firewall / Gateway</span></div></div>`;
+    if (gwOpen) html += `<div class="dev-cat-body">${gws.length ? gws.map(gw => renderDeviceRow(gw, "gw_" + gw.id, "'gw_" + gw.id + "'")).join("") : `<div style="padding:10px 20px;color:var(--muted);font-size:12px;">Chưa có Firewall nào.</div>`}</div>`;
   }
 
-  // 4. Mục NAS / Storage (Synology)
   const nasOpen = q ? nass.length > 0 : !!devMenuExpanded.nas;
-  const nasDisksTot = nass.reduce((s, nd) => s + (nd.nas_summary?.disk_total || 0), 0);
-  html += `<div class="dev-cat-hdr ${nasOpen ? "open" : ""}" onclick="toggleDevCategory(event,'nas')">
-    <div class="dev-cat-left"><span class="dev-cat-chev">${nasOpen ? "&#9660;" : "&#9654;"}</span><span>NAS / Storage</span><span class="dev-cat-cnt">${nass.length}</span></div>
-    <span class="dev-cat-sub">${nass.length ? `${nasDisksTot} ổ cứng` : "Synology SNMP"}</span>
-  </div>`;
-  if (nasOpen) {
-    html += `<div class="dev-cat-body">${nass.length ? nass.map(nd => {
-      const nTab = "nas_" + nd.id;
-      const dot = nd.last_poll_status === "ok" ? "ds-ok" : (nd.last_poll_status === "error" ? "ds-err" : "ds-pending");
-      const ns = nd.nas_summary || {};
-      const warnTag = (ns.disk_crit || ns.raid_issues) ? '<span class="badge b-err" style="font-size:10px;">Lỗi</span>' : (ns.disk_warn ? `<span class="badge b-recent" style="font-size:10px;">${ns.disk_warn} cảnh báo</span>` : `<span class="b-nas">${ns.max_vol_pct ?? 0}%</span>`);
-      return `<div class="dev-menu-item indented ${activeTab===nTab?"selected":""}" onclick="closeDevMenu();selectTab('${nTab}')">
-        <div class="dev-mi-left"><span class="dev-status-dot ${dot}" title="${esc(nd.last_poll_error || nd.last_poll_status)}"></span>
-          <div style="min-width:0;"><div class="dev-mi-name">${esc(nd.hostname)}</div><div class="dev-mi-sub">${esc(nd.ip)}${nd.model?" · "+esc(nd.model):""}${ns.disk_total?` · ${ns.disk_total} ổ`:""}</div></div></div>
-        <div class="dev-mi-right">${warnTag}</div>
-      </div>`;
-    }).join("") : `<div style="padding:10px 24px;color:var(--muted);font-size:12px;">Chưa có NAS nào. <a style="color:var(--accent);font-weight:600;cursor:pointer;" onclick="openAddFromMenu('nas')">+ Thêm NAS Synology</a></div>`}</div>`;
-  }
+  html += `<div class="dev-cat-hdr ${nasOpen ? "open" : ""}" onclick="toggleDevCategory(event,'nas')"><div class="dev-cat-left"><span class="dev-cat-chev">${nasOpen ? "&#9660;" : "&#9654;"}</span><span>NAS / Storage</span></div></div>`;
+  if (nasOpen) html += `<div class="dev-cat-body">${nass.length ? nass.map(nd => renderDeviceRow(nd, "nas_" + nd.id, "'nas_" + nd.id + "'")).join("") : `<div style="padding:10px 20px;color:var(--muted);font-size:12px;">Chưa có NAS nào.</div>`}</div>`;
 
   el.innerHTML = html;
 }
@@ -304,10 +304,13 @@ async function openAddFromMenu(defaultRole = "switch") {
 
 function renderNavState() {
   document.getElementById("btnDashMenu")?.classList.toggle("active", activeTab === "dashboard");
-  document.getElementById("btnDevMenu").classList.toggle("active", !["dashboard", "settings", "topo", "stats", "diag", "report"].includes(activeTab));
+  document.getElementById("btnDevMenu").classList.toggle("active", !["dashboard", "settings", "topo", "stats", "diag", "report", "alerts", "ping", "toolbox"].includes(activeTab));
   document.getElementById("btnTopoMenu")?.classList.toggle("active", activeTab === "topo");
   document.getElementById("btnStatsMenu")?.classList.toggle("active", activeTab === "stats");
   document.getElementById("btnDiagMenu")?.classList.toggle("active", activeTab === "diag");
+  document.getElementById("btnPingMenu")?.classList.toggle("active", activeTab === "ping");
+  document.getElementById("btnAlertsMenu")?.classList.toggle("active", activeTab === "alerts");
+  document.getElementById("btnToolboxMenu")?.classList.toggle("active", activeTab === "toolbox");
   document.getElementById("btnReportMenu")?.classList.toggle("active", activeTab === "report");
   document.getElementById("btnSettingsMenu").classList.toggle("active", activeTab === "settings");
   document.getElementById("mainContent")?.classList.toggle("topo-mode", activeTab === "topo");
@@ -317,6 +320,9 @@ function renderNavState() {
   else if (activeTab === "topo") bc.innerHTML = `<span class="bc-name">Sơ đồ mạng</span>`;
   else if (activeTab === "stats") bc.innerHTML = `<span class="bc-name">Thống kê lưu lượng</span>`;
   else if (activeTab === "diag") bc.innerHTML = `<span class="bc-name">Chẩn đoán L1/L2 &amp; Quang DOM</span>`;
+  else if (activeTab === "ping") bc.innerHTML = `<span class="bc-name">Ping Monitor</span><span class="bc-pill">ICMP · TCP · HTTP/SSL</span>`;
+  else if (activeTab === "alerts") bc.innerHTML = `<span class="bc-name">Trung tâm Cảnh báo &amp; Telegram</span>`;
+  else if (activeTab === "toolbox") bc.innerHTML = `<span class="bc-name">NetOps Toolbox</span><span class="bc-pill">6 Công cụ Tác nghiệp</span>`;
   else if (activeTab === "report") bc.innerHTML = `<span class="bc-name">Báo cáo Hạ tầng</span>`;
   else if (String(activeTab).startsWith("gw_")) {
     const gw = (overview.gateways || []).find(x => x.id === parseInt(String(activeTab).slice(3), 10));
@@ -344,11 +350,21 @@ function renderNavState() {
       bc.innerHTML = `<span class="dev-status-dot ${dot}"></span><span class="bc-name">${esc(sw.hostname)}</span><span class="bc-pill">${esc(sw.location || "Chưa phân tầng")}</span><span class="mono" style="font-size:12px;">${esc(sw.ip)}</span><span class="bc-pill mono">${sw.counts.active}/${sw.counts.total} cổng</span>`;
     } else bc.textContent = "Chưa có thiết bị nào.";
   }
+  if (isDeviceTab(activeTab)) {
+    lastDeviceTab = activeTab;
+    const _s = String(activeTab);
+    Object.keys(devMenuExpanded).forEach(k => { devMenuExpanded[k] = false; });
+    if (_s.startsWith("gw_")) devMenuExpanded.gateway = true;
+    else if (_s.startsWith("ap_")) devMenuExpanded.ap = true;
+    else if (_s.startsWith("nas_")) devMenuExpanded.nas = true;
+    else devMenuExpanded.switch = true;
+  }
+  syncDevSubbarLayout();
   renderDevDropdownList();
 }
 
 function isValidTab(tab) {
-  if (["dashboard", "settings", "topo", "stats", "diag", "report"].includes(tab)) return true;
+  if (["dashboard", "settings", "topo", "stats", "diag", "report", "alerts", "ping", "toolbox"].includes(tab)) return true;
   if (String(tab).startsWith("gw_")) return (overview.gateways || []).some(g => g.id === parseInt(String(tab).slice(3), 10));
   if (String(tab).startsWith("ap_")) return (overview.aps || []).some(a => a.id === parseInt(String(tab).slice(3), 10));
   if (String(tab).startsWith("nas_")) return (overview.nas || []).some(n => n.id === parseInt(String(tab).slice(4), 10));
@@ -358,7 +374,7 @@ function isValidTab(tab) {
 
 /* ==================== LAZY MODULE LOADER & URL PATH ROUTER (v3.0) ==================== */
 const _LOADED_MODULES = {};
-const _ASSET_VER = "3.1";
+const _ASSET_VER = "3.2";
 
 function ensureModule(name) {
   if (_LOADED_MODULES[name]) return _LOADED_MODULES[name];
@@ -377,6 +393,9 @@ function tabToPath(tab) {
   if (tab === "topo") return "/topology";
   if (tab === "stats") return "/stats";
   if (tab === "diag") return "/diagnostics";
+  if (tab === "ping") return "/ping";
+  if (tab === "alerts") return "/alerts";
+  if (tab === "toolbox") return "/toolbox";
   if (tab === "report") return "/reports";
   if (tab === "settings") return "/settings";
   const s = String(tab);
@@ -392,6 +411,9 @@ function pathToTab(pathname) {
   if (p === "/topology") return "topo";
   if (p === "/stats") return "stats";
   if (p === "/diagnostics") return "diag";
+  if (p === "/ping") return "ping";
+  if (p === "/alerts") return "alerts";
+  if (p === "/toolbox") return "toolbox";
   if (p === "/reports") return "report";
   if (p === "/settings") return "settings";
   const m = p.match(/^\/devices\/(sw|gw|ap|nas)\/(\d+)$/);
@@ -408,6 +430,9 @@ async function _dispatchTab(tab, preserveSelection = false) {
   else if (tab === "stats") { await ensureModule("stats"); await loadStatsTab(); }
   else if (tab === "diag") { await ensureModule("diagnostics"); await loadDiagnosticsTab(); }
   else if (tab === "report") { await Promise.all([ensureModule("reports"), ensureModule("topology")]); await loadReportTab(); }
+  else if (tab === "ping") { await ensureModule("ping"); await loadPingTab(); }
+  else if (tab === "alerts") { await ensureModule("alerts"); await loadAlertsTab(); }
+  else if (tab === "toolbox") { await ensureModule("toolbox"); await loadToolboxTab(); }
   else if (tab === "topo") { await ensureModule("topology"); await loadTopology(preserveSelection); }
   else if (String(tab).startsWith("gw_")) { await ensureModule("gateway"); await loadGateway(parseInt(String(tab).slice(3), 10), preserveSelection); }
   else if (String(tab).startsWith("ap_")) { await ensureModule("ap"); await loadAp(parseInt(String(tab).slice(3), 10), preserveSelection); }
@@ -490,6 +515,7 @@ async function triggerPoll(deviceId) {
 async function selectTab(tab, pushUrl = true) {
   closeMobileSidebar(); closeInfoPopover(); closeThemeMenu();
   stopLiveTimer();
+  if (tab !== "ping" && typeof stopPingAutoTimer === "function") stopPingAutoTimer();
   if (tab !== "dashboard") {
     if (typeof stopDashAutoTimer === "function") stopDashAutoTimer();
     if (typeof closeDashModal === "function") closeDashModal();
